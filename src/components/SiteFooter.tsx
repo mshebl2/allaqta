@@ -157,6 +157,17 @@ export function SiteFooter({ settings, services }: SiteFooterProps) {
         {/* Bottom Bar */}
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-right font-body text-body-sm text-primary-soft">
           <p>{settings.footer_copyright}</p>
+          <a
+            href="https://wa.me/966543907572"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-primary-soft hover:text-on-primary transition-colors"
+          >
+            <span>صمم بواسطة</span>
+            <span className="font-semibold text-on-primary underline underline-offset-4 decoration-accent/80">
+              رواد الرقمية
+            </span>
+          </a>
           <div className="flex items-center gap-5">
             <Link href="/privacy-policy" className="hover:text-on-primary transition-colors">
               سياسة الخصوصية
