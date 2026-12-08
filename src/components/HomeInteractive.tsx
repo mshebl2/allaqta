@@ -11,6 +11,9 @@ const HERO_SLIDES = [
   { src: "/images/real-work/work-11.jpg", alt: "واجهة الدكان والنادي الرياضي بالكلادنج", label: "واجهات كلادنج تجارية" },
   { src: "/images/real-work/work-10.jpg", alt: "واجهة مركز تنفس الأمل بحروف مضيئة", label: "واجهات مراكز وشركات" },
   { src: "/images/real-work/work-09.jpg", alt: "تسوير مشروع منافع الإنشائي", label: "تسوير مشاريع وبنرات" },
+  { src: "/images/real-work/work-23.jpg", alt: "واجهة مطعم وكافيه بحروف مضيئة", label: "لوحات كافيهات ومطاعم" },
+  { src: "/images/real-work/work-15.jpg", alt: "واجهة صيدلية ومركز طبي في جدة", label: "لوحات صيدليات وعيادات" },
+  { src: "/images/real-work/work-07.jpg", alt: "واجهة تجارية متكاملة بالكلادنج والحروف البارزة", label: "تجهيز واجهات متكاملة" },
 ];
 
 export function HeroSection({ settings }: { settings: SiteSettings }) {
@@ -148,42 +151,91 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
           </div>
         </div>
 
-        {/* Interactive 5-Thumbnail Slider with Auto-Progress Bar */}
-        <div className="mt-10 pt-6 border-t border-primary-soft/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3 shrink-0">
-            <span className="font-label text-label-md text-primary-soft">
-              معاينة نماذج الواجهات:
-            </span>
-            <span className="font-label text-label-sm bg-primary-dark border border-primary-soft/25 text-on-primary px-2.5 py-1 rounded">
-              {HERO_SLIDES[activeSlide].label}
-            </span>
+        {/* Interactive Horizontally Gliding Thumbnail Carousel + Manual Arrows */}
+        <div className="mt-10 pt-6 border-t border-primary-soft/20 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 shrink-0">
+              <span className="font-label text-label-md text-primary-soft">
+                معاينة نماذج الواجهات:
+              </span>
+              <span className="font-label text-label-sm bg-primary-dark border border-primary-soft/25 text-on-primary px-3 py-1 rounded">
+                {HERO_SLIDES[activeSlide].label}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
+                }
+                aria-label="النموذج السابق"
+                className="w-8 h-8 rounded bg-primary-dark/90 hover:bg-accent border border-primary-soft/25 text-on-primary flex items-center justify-center transition-colors"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  chevron_right
+                </span>
+              </button>
+              <span className="font-mono text-mono-sm text-primary-soft tabular-nums px-1" dir="ltr">
+                {activeSlide + 1} / {HERO_SLIDES.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
+                aria-label="النموذج التالي"
+                className="w-8 h-8 rounded bg-primary-dark/90 hover:bg-accent border border-primary-soft/25 text-on-primary flex items-center justify-center transition-colors"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  chevron_left
+                </span>
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-5 gap-2.5 sm:gap-3 w-full max-w-2xl">
-            {HERO_SLIDES.map((slide, idx) => {
-              const isActive = activeSlide === idx;
-              return (
-                <button
-                  key={slide.src}
-                  type="button"
-                  onClick={() => setActiveSlide(idx)}
-                  aria-label={slide.alt}
-                  className={`relative rounded overflow-hidden border-2 h-12 sm:h-14 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                    isActive
-                      ? "border-accent opacity-100 scale-[1.03]"
-                      : "border-transparent hover:border-surface opacity-75 hover:opacity-100"
-                  }`}
-                >
-                  <img src={slide.src} alt={slide.alt} className="w-full h-full object-cover" />
-                  {isActive && !paused && (
-                    <span
-                      key={`bar-${activeSlide}`}
-                      className="absolute bottom-0 right-0 h-1 bg-accent animate-slide-progress"
+          <div
+            dir="ltr"
+            className="relative overflow-hidden py-1"
+            style={{
+              maskImage:
+                "linear-gradient(to right, transparent, black 5%, black 95%, transparent)",
+              WebkitMaskImage:
+                "linear-gradient(to right, transparent, black 5%, black 95%, transparent)",
+            }}
+          >
+            <div className="animate-hero-thumbs gap-3">
+              {[...HERO_SLIDES, ...HERO_SLIDES].map((slide, dupIdx) => {
+                const idx = dupIdx % HERO_SLIDES.length;
+                const isActive = activeSlide === idx;
+                return (
+                  <button
+                    key={`${slide.src}-${dupIdx}`}
+                    type="button"
+                    onClick={() => setActiveSlide(idx)}
+                    aria-label={slide.alt}
+                    className={`relative shrink-0 w-28 sm:w-36 h-16 sm:h-20 rounded-md overflow-hidden border-2 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      isActive
+                        ? "border-accent opacity-100 scale-[1.04] shadow-md"
+                        : "border-primary-soft/25 hover:border-surface opacity-80 hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={slide.src}
+                      alt={slide.alt}
+                      className="w-full h-full object-cover"
                     />
-                  )}
-                </button>
-              );
-            })}
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primary-dark/90 to-transparent px-2 py-1 text-[10px] font-label text-on-primary truncate text-right" dir="rtl">
+                      {slide.label}
+                    </span>
+                    {isActive && !paused && (
+                      <span
+                        key={`bar-${activeSlide}-${dupIdx}`}
+                        className="absolute top-0 right-0 h-1 bg-accent animate-slide-progress"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

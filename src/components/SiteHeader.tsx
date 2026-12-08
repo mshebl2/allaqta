@@ -233,13 +233,6 @@ export function SiteHeader({ settings, services }: SiteHeaderProps) {
             >
               اطلب عرض سعر الآن
             </Link>
-            <Link
-              href="/admin"
-              onClick={() => setMobileOpen(false)}
-              className="w-full text-center border border-primary-soft/30 text-primary-soft py-2.5 rounded font-label text-label-md"
-            >
-              لوحة التحكم
-            </Link>
           </div>
         </div>
       )}

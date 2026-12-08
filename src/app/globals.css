@@ -74,6 +74,15 @@
   }
 }
 
+@keyframes heroThumbsScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
 .animate-ken-burns {
   animation: kenBurnsSlow 7s ease-out forwards;
 }
@@ -84,6 +93,17 @@
 
 .animate-fade-in-up {
   animation: fadeInUp 0.55s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.animate-hero-thumbs {
+  display: flex;
+  width: max-content;
+  animation: heroThumbsScroll 26s linear infinite;
+}
+
+.animate-hero-thumbs:hover,
+.animate-hero-thumbs:active {
+  animation-play-state: paused;
 }
 
 .animate-marquee-rtl {
@@ -105,6 +125,7 @@ details[open] > div {
   .animate-ken-burns,
   .animate-slide-progress,
   .animate-fade-in-up,
+  .animate-hero-thumbs,
   .animate-marquee-rtl {
     animation: none !important;
   }

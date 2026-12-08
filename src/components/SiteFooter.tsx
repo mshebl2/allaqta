@@ -159,10 +159,6 @@ export function SiteFooter({ settings, services }: SiteFooterProps) {
             <Link href="/privacy-policy" className="hover:text-on-primary transition-colors">
               سياسة الخصوصية
             </Link>
-            <span className="opacity-30">|</span>
-            <Link href="/admin" className="hover:text-on-primary transition-colors">
-              لوحة التحكم
-            </Link>
           </div>
         </div>
       </div>
