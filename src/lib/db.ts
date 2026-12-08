@@ -26,17 +26,18 @@ const globalForMongo = globalThis as unknown as {
 };
 
 function getMongoUri(): string {
-  const uri = process.env.MONGODB_URI;
+  const raw = process.env.MONGODB_URI || "";
+  const uri = raw.trim().replace(/^["']|["']$/g, "");
   if (!uri) {
     throw new Error(
-      "MONGODB_URI environment variable is missing. Please configure it in .env.local or your hosting provider."
+      "MONGODB_URI environment variable is missing. Please configure it in .env.local or Vercel Environment Variables."
     );
   }
   return uri;
 }
 
 function getDbName(): string {
-  return process.env.MONGODB_DB || "al_laqta";
+  return (process.env.MONGODB_DB || "al_laqta").trim() || "al_laqta";
 }
 
 function nowIso(): string {
@@ -47,9 +48,13 @@ async function getRawDb(): Promise<Db> {
   if (!globalForMongo.__allaqtaMongoClientPromise) {
     const client = new MongoClient(getMongoUri(), {
       maxPoolSize: 10,
-      serverSelectionTimeoutMS: 10000,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
     });
-    globalForMongo.__allaqtaMongoClientPromise = client.connect();
+    globalForMongo.__allaqtaMongoClientPromise = client.connect().catch((err) => {
+      globalForMongo.__allaqtaMongoClientPromise = undefined;
+      throw err;
+    });
   }
   const client = await globalForMongo.__allaqtaMongoClientPromise;
   return client.db(getDbName());
@@ -276,17 +281,108 @@ export async function updateUserPasswordHash(id: number, newHash: string): Promi
     .updateOne({ id }, { $set: { password_hash: newHash } });
 }
 
+// --- Fallback Seed Helpers (prevent public white-screen if DB is temporarily unreachable) ---
+function fallbackServices(): ServiceItem[] {
+  return SEED_SERVICES.map((s, idx) => ({
+    id: idx + 1,
+    slug: s.slug,
+    title: s.title,
+    short_desc: s.short_desc,
+    mega_subtitle: s.mega_subtitle,
+    hero_title: s.hero_title,
+    hero_desc: s.hero_desc,
+    icon: s.icon,
+    image_url: s.image_url,
+    variations: s.variations,
+    tags: s.tags,
+    benefits: s.benefits,
+    faqs: s.faqs,
+    sort_order: s.sort_order,
+    is_active: 1,
+    created_at: "",
+    updated_at: "",
+  }));
+}
+
+function fallbackPortfolio(category?: string): PortfolioItem[] {
+  const all: PortfolioItem[] = SEED_PORTFOLIO.map((p, idx) => ({
+    id: idx + 1,
+    slug: p.slug,
+    title: p.title,
+    category: p.category,
+    category_label: p.category_label,
+    summary: p.summary,
+    description: p.description,
+    materials: p.materials,
+    lighting: p.lighting,
+    location: p.location,
+    image_url: p.image_url,
+    gallery: p.gallery,
+    col_span: p.col_span,
+    is_featured: p.is_featured,
+    is_demo: p.is_demo,
+    sort_order: p.sort_order,
+    created_at: "",
+  }));
+  return category && category !== "all"
+    ? all.filter((item) => item.category === category)
+    : all;
+}
+
+function fallbackBlogPosts(): BlogPost[] {
+  return SEED_BLOG_POSTS.map((b, idx) => ({
+    id: idx + 1,
+    slug: b.slug,
+    title: b.title,
+    category: b.category,
+    excerpt: b.excerpt,
+    content: b.content,
+    image_url: b.image_url,
+    is_published: b.is_published,
+    created_at: "",
+    updated_at: "",
+  }));
+}
+
+function fallbackFaqs(): FaqItem[] {
+  return SEED_FAQS.map((f, idx) => ({
+    id: idx + 1,
+    question: f.question,
+    answer: f.answer,
+    sort_order: f.sort_order,
+    is_active: 1,
+    created_at: "",
+  }));
+}
+
+function fallbackIndustries(): IndustryItem[] {
+  return SEED_INDUSTRIES.map((ind, idx) => ({
+    id: idx + 1,
+    name: ind.name,
+    icon: ind.icon,
+    image_url: ind.image_url,
+    description: ind.description,
+    sort_order: ind.sort_order,
+    is_active: 1,
+  }));
+}
+
 // --- Settings ---
 export async function getSiteSettings(): Promise<SiteSettings> {
-  const db = await getDb();
-  const rows = await db.collection("site_settings").find().toArray();
-  const map: Record<string, string> = { ...DEFAULT_SETTINGS };
-  for (const row of rows) {
-    if (typeof row.key === "string" && typeof row.value === "string") {
-      map[row.key] = row.value;
+  try {
+    const db = await getDb();
+    const rows = await db.collection("site_settings").find().toArray();
+    const map: Record<string, string> = { ...DEFAULT_SETTINGS };
+    for (const row of rows) {
+      if (typeof row.key === "string" && typeof row.value === "string") {
+        map[row.key] = row.value;
+      }
     }
+    return map as unknown as SiteSettings;
+  } catch (err) {
+    console.error("MongoDB getSiteSettings fallback:", err);
+    return { ...DEFAULT_SETTINGS } as unknown as SiteSettings;
   }
-  return map as unknown as SiteSettings;
 }
 
 export async function updateSiteSettings(
@@ -333,20 +429,30 @@ function mapServiceDoc(doc: Document): ServiceItem {
 }
 
 export async function getServices(includeInactive = false): Promise<ServiceItem[]> {
-  const db = await getDb();
-  const filter = includeInactive ? {} : { is_active: 1 };
-  const rows = await db
-    .collection("services")
-    .find(filter)
-    .sort({ sort_order: 1, id: 1 })
-    .toArray();
-  return rows.map(mapServiceDoc);
+  try {
+    const db = await getDb();
+    const filter = includeInactive ? {} : { is_active: 1 };
+    const rows = await db
+      .collection("services")
+      .find(filter)
+      .sort({ sort_order: 1, id: 1 })
+      .toArray();
+    return rows.map(mapServiceDoc);
+  } catch (err) {
+    console.error("MongoDB getServices fallback:", err);
+    return fallbackServices();
+  }
 }
 
 export async function getServiceBySlug(slug: string): Promise<ServiceItem | null> {
-  const db = await getDb();
-  const row = await db.collection("services").findOne({ slug });
-  return row ? mapServiceDoc(row) : null;
+  try {
+    const db = await getDb();
+    const row = await db.collection("services").findOne({ slug });
+    return row ? mapServiceDoc(row) : null;
+  } catch (err) {
+    console.error("MongoDB getServiceBySlug fallback:", err);
+    return fallbackServices().find((s) => s.slug === slug) || null;
+  }
 }
 
 export async function getServiceById(id: number): Promise<ServiceItem | null> {
@@ -409,20 +515,30 @@ function mapPortfolioDoc(doc: Document): PortfolioItem {
 }
 
 export async function getPortfolioItems(category?: string): Promise<PortfolioItem[]> {
-  const db = await getDb();
-  const filter = category && category !== "all" ? { category } : {};
-  const rows = await db
-    .collection("portfolio_items")
-    .find(filter)
-    .sort({ sort_order: 1, id: -1 })
-    .toArray();
-  return rows.map(mapPortfolioDoc);
+  try {
+    const db = await getDb();
+    const filter = category && category !== "all" ? { category } : {};
+    const rows = await db
+      .collection("portfolio_items")
+      .find(filter)
+      .sort({ sort_order: 1, id: -1 })
+      .toArray();
+    return rows.map(mapPortfolioDoc);
+  } catch (err) {
+    console.error("MongoDB getPortfolioItems fallback:", err);
+    return fallbackPortfolio(category);
+  }
 }
 
 export async function getPortfolioBySlug(slug: string): Promise<PortfolioItem | null> {
-  const db = await getDb();
-  const row = await db.collection("portfolio_items").findOne({ slug });
-  return row ? mapPortfolioDoc(row) : null;
+  try {
+    const db = await getDb();
+    const row = await db.collection("portfolio_items").findOne({ slug });
+    return row ? mapPortfolioDoc(row) : null;
+  } catch (err) {
+    console.error("MongoDB getPortfolioBySlug fallback:", err);
+    return fallbackPortfolio().find((p) => p.slug === slug) || null;
+  }
 }
 
 export async function getPortfolioById(id: number): Promise<PortfolioItem | null> {
@@ -478,20 +594,30 @@ function mapBlogDoc(doc: Document): BlogPost {
 }
 
 export async function getBlogPosts(publishedOnly = true): Promise<BlogPost[]> {
-  const db = await getDb();
-  const filter = publishedOnly ? { is_published: 1 } : {};
-  const rows = await db
-    .collection("blog_posts")
-    .find(filter)
-    .sort({ id: -1 })
-    .toArray();
-  return rows.map(mapBlogDoc);
+  try {
+    const db = await getDb();
+    const filter = publishedOnly ? { is_published: 1 } : {};
+    const rows = await db
+      .collection("blog_posts")
+      .find(filter)
+      .sort({ id: -1 })
+      .toArray();
+    return rows.map(mapBlogDoc);
+  } catch (err) {
+    console.error("MongoDB getBlogPosts fallback:", err);
+    return fallbackBlogPosts();
+  }
 }
 
 export async function getBlogPostBySlug(slug: string): Promise<BlogPost | null> {
-  const db = await getDb();
-  const row = await db.collection("blog_posts").findOne({ slug });
-  return row ? mapBlogDoc(row) : null;
+  try {
+    const db = await getDb();
+    const row = await db.collection("blog_posts").findOne({ slug });
+    return row ? mapBlogDoc(row) : null;
+  } catch (err) {
+    console.error("MongoDB getBlogPostBySlug fallback:", err);
+    return fallbackBlogPosts().find((b) => b.slug === slug) || null;
+  }
 }
 
 export async function getBlogPostById(id: number): Promise<BlogPost | null> {
@@ -675,14 +801,19 @@ export async function deleteContactMessage(id: number): Promise<void> {
 
 // --- FAQs ---
 export async function getFaqs(activeOnly = true): Promise<FaqItem[]> {
-  const db = await getDb();
-  const filter = activeOnly ? { is_active: 1 } : {};
-  const rows = await db
-    .collection("faqs")
-    .find(filter)
-    .sort({ sort_order: 1, id: 1 })
-    .toArray();
-  return rows.map((d) => stripMongoId<FaqItem>(d));
+  try {
+    const db = await getDb();
+    const filter = activeOnly ? { is_active: 1 } : {};
+    const rows = await db
+      .collection("faqs")
+      .find(filter)
+      .sort({ sort_order: 1, id: 1 })
+      .toArray();
+    return rows.map((d) => stripMongoId<FaqItem>(d));
+  } catch (err) {
+    console.error("MongoDB getFaqs fallback:", err);
+    return fallbackFaqs();
+  }
 }
 
 export async function getFaqById(id: number): Promise<FaqItem | null> {
@@ -713,14 +844,19 @@ export async function deleteFaq(id: number): Promise<void> {
 
 // --- Testimonials ---
 export async function getTestimonials(publishedOnly = true): Promise<TestimonialItem[]> {
-  const db = await getDb();
-  const filter = publishedOnly ? { is_published: 1 } : {};
-  const rows = await db
-    .collection("testimonials")
-    .find(filter)
-    .sort({ id: -1 })
-    .toArray();
-  return rows.map((d) => stripMongoId<TestimonialItem>(d));
+  try {
+    const db = await getDb();
+    const filter = publishedOnly ? { is_published: 1 } : {};
+    const rows = await db
+      .collection("testimonials")
+      .find(filter)
+      .sort({ id: -1 })
+      .toArray();
+    return rows.map((d) => stripMongoId<TestimonialItem>(d));
+  } catch (err) {
+    console.error("MongoDB getTestimonials fallback:", err);
+    return [];
+  }
 }
 
 export async function getTestimonialById(id: number): Promise<TestimonialItem | null> {
@@ -760,14 +896,19 @@ export async function deleteTestimonial(id: number): Promise<void> {
 
 // --- Industries ---
 export async function getIndustries(activeOnly = true): Promise<IndustryItem[]> {
-  const db = await getDb();
-  const filter = activeOnly ? { is_active: 1 } : {};
-  const rows = await db
-    .collection("industries")
-    .find(filter)
-    .sort({ sort_order: 1, id: 1 })
-    .toArray();
-  return rows.map((d) => stripMongoId<IndustryItem>(d));
+  try {
+    const db = await getDb();
+    const filter = activeOnly ? { is_active: 1 } : {};
+    const rows = await db
+      .collection("industries")
+      .find(filter)
+      .sort({ sort_order: 1, id: 1 })
+      .toArray();
+    return rows.map((d) => stripMongoId<IndustryItem>(d));
+  } catch (err) {
+    console.error("MongoDB getIndustries fallback:", err);
+    return fallbackIndustries();
+  }
 }
 
 // --- Dashboard Stats ---
