@@ -15,7 +15,7 @@ export async function GET() {
     dbError = "MONGODB_URI environment variable is not set.";
   } else {
     try {
-      const db = await getDb();
+      const db = await getDb(true);
       await db.command({ ping: 1 });
       dbConnected = true;
     } catch (err) {

@@ -153,7 +153,7 @@ export function SiteFooter({ settings, services }: SiteFooterProps) {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 font-body text-body-sm text-primary-soft">
+        <div className="pt-6 pb-20 lg:pb-0 flex flex-col sm:flex-row items-center justify-between gap-4 font-body text-body-sm text-primary-soft">
           <p>{settings.footer_copyright}</p>
           <div className="flex items-center gap-5">
             <Link href="/privacy-policy" className="hover:text-on-primary transition-colors">

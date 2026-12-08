@@ -86,15 +86,15 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
               className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 lg:gap-4 pt-2 animate-fade-in-up"
               style={{ animationDelay: "340ms" }}
             >
-              <a
-                href="#quick-quote"
+              <Link
+                href="/request-quote"
                 className="inline-flex items-center justify-center gap-2 bg-accent hover:bg-accent-hover text-on-accent px-7 py-3.5 rounded font-label text-label-lg transition-all duration-200 hover:-translate-y-0.5"
               >
                 <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                   request_quote
                 </span>
                 <span>اطلب عرض سعر الآن</span>
-              </a>
+              </Link>
 
               <Link
                 href="/portfolio"

@@ -23,7 +23,10 @@ import type {
 const globalForMongo = globalThis as unknown as {
   __allaqtaMongoClientPromise?: Promise<MongoClient>;
   __allaqtaSeedPromise?: Promise<void>;
+  __allaqtaLastFailAt?: number;
 };
+
+const DB_COOLDOWN_MS = 30_000;
 
 function getMongoUri(): string {
   const raw = process.env.MONGODB_URI || "";
@@ -44,17 +47,32 @@ function nowIso(): string {
   return new Date().toISOString().replace("T", " ").slice(0, 19);
 }
 
-async function getRawDb(): Promise<Db> {
+async function getRawDb(forceRetry = false): Promise<Db> {
+  if (
+    !forceRetry &&
+    globalForMongo.__allaqtaLastFailAt &&
+    Date.now() - globalForMongo.__allaqtaLastFailAt < DB_COOLDOWN_MS
+  ) {
+    throw new Error("MongoDB temporarily in fallback cooldown");
+  }
+
   if (!globalForMongo.__allaqtaMongoClientPromise) {
     const client = new MongoClient(getMongoUri(), {
       maxPoolSize: 10,
-      serverSelectionTimeoutMS: 5000,
-      connectTimeoutMS: 5000,
+      serverSelectionTimeoutMS: 2500,
+      connectTimeoutMS: 2500,
     });
-    globalForMongo.__allaqtaMongoClientPromise = client.connect().catch((err) => {
-      globalForMongo.__allaqtaMongoClientPromise = undefined;
-      throw err;
-    });
+    globalForMongo.__allaqtaMongoClientPromise = client
+      .connect()
+      .then((connected) => {
+        globalForMongo.__allaqtaLastFailAt = undefined;
+        return connected;
+      })
+      .catch((err) => {
+        globalForMongo.__allaqtaMongoClientPromise = undefined;
+        globalForMongo.__allaqtaLastFailAt = Date.now();
+        throw err;
+      });
   }
   const client = await globalForMongo.__allaqtaMongoClientPromise;
   return client.db(getDbName());
@@ -230,8 +248,8 @@ async function ensureSeeded(db: Db): Promise<void> {
   }
 }
 
-export async function getDb(): Promise<Db> {
-  const db = await getRawDb();
+export async function getDb(forceRetry = false): Promise<Db> {
+  const db = await getRawDb(forceRetry);
   if (!globalForMongo.__allaqtaSeedPromise) {
     globalForMongo.__allaqtaSeedPromise = ensureSeeded(db).catch((err) => {
       globalForMongo.__allaqtaSeedPromise = undefined;
@@ -259,7 +277,7 @@ export interface UserRecord {
 }
 
 export async function findUserByLogin(login: string): Promise<UserRecord | null> {
-  const db = await getDb();
+  const db = await getDb(true);
   const doc = await db.collection("users").findOne({
     $or: [{ username: login }, { email: login }],
   });
@@ -694,7 +712,7 @@ export async function getQuoteRequests(status?: string): Promise<QuoteRequest[]>
 }
 
 export async function getQuoteRequestById(id: number): Promise<QuoteRequest | null> {
-  const db = await getDb();
+  const db = await getDb(true);
   const row = await db.collection("quote_requests").findOne({ id });
   return row ? mapQuoteDoc(row) : null;
 }
@@ -702,7 +720,7 @@ export async function getQuoteRequestById(id: number): Promise<QuoteRequest | nu
 export async function createQuoteRequest(
   data: Omit<QuoteRequest, "id" | "status" | "admin_notes" | "created_at" | "updated_at">
 ): Promise<number> {
-  const db = await getDb();
+  const db = await getDb(true);
   const id = await getNextSequence("quote_requests");
   const now = nowIso();
   await db.collection("quote_requests").insertOne({
@@ -771,7 +789,7 @@ export async function getContactMessageById(id: number): Promise<ContactMessage 
 export async function createContactMessage(
   data: Omit<ContactMessage, "id" | "status" | "admin_notes" | "created_at">
 ): Promise<number> {
-  const db = await getDb();
+  const db = await getDb(true);
   const id = await getNextSequence("contact_messages");
   await db.collection("contact_messages").insertOne({
     id,
