@@ -23,41 +23,9 @@ import {
   PhoneCallIcon,
   WhatsAppIcon,
 } from "@/components/ModernIcons";
+import { parseWhyUsItems } from "@/lib/media-defaults";
 
-export const dynamic = "force-dynamic";
-
-const WHY_US = [
-  {
-    image: "/images/real-work/work-25.jpg",
-    title: "جودة الخامات",
-    desc: "اختيار الخامات المناسبة لطبيعة الاستخدام ومتطلبات المشروع.",
-  },
-  {
-    image: "/images/real-work/work-10.jpg",
-    title: "تصاميم تعكس هويتك",
-    desc: "تصاميم مخصصة تتناسب مع شخصية علامتك التجارية.",
-  },
-  {
-    image: "/images/real-work/work-23.jpg",
-    title: "دقة التنفيذ والتركيب",
-    desc: "الاهتمام بأدق التفاصيل في التصنيع والتركيب والتشطيب.",
-  },
-  {
-    image: "/images/real-work/work-11.jpg",
-    title: "حلول إعلانية متكاملة",
-    desc: "جميع خدمات اللوحات والواجهات والطباعة في مكان واحد.",
-  },
-  {
-    image: "/images/real-work/work-20.jpg",
-    title: "خيارات تناسب ميزانيتك",
-    desc: "خيارات متعددة من الخامات والتصاميم وفقًا لاحتياجات مشروعك.",
-  },
-  {
-    image: "/images/real-work/work-07.jpg",
-    title: "تواصل مباشر",
-    desc: "مناقشة تفاصيل المشروع ومساعدتك في اختيار الحل المناسب.",
-  },
-];
+export const revalidate = 60;
 
 export default async function HomePage() {
   const [settings, services, portfolio, industries, faqs, allPosts, testimonials] =
@@ -71,6 +39,7 @@ export default async function HomePage() {
       getTestimonials(true),
     ]);
   const posts = allPosts.slice(0, 3);
+  const whyUs = parseWhyUsItems(settings);
   const showTestimonials =
     settings.show_testimonials === "1" && testimonials.length > 0;
 
@@ -105,6 +74,8 @@ export default async function HomePage() {
                     <img
                       src={service.image_url}
                       alt={service.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover transition-transform duration-500 ease-surface-enter group-hover:scale-105"
                     />
                   </div>
@@ -135,8 +106,10 @@ export default async function HomePage() {
                 <div className="flex flex-col gap-3">
                   <div className="overflow-hidden rounded border border-primary-soft/20 h-28">
                     <img
-                      src="/images/real-work/work-17.jpg"
+                      src={settings.services_cta_image_url || "/images/real-work/work-17.jpg"}
                       alt="مشاريع مخصصة اللقطة"
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -168,23 +141,29 @@ export default async function HomePage() {
               <div className="col-span-7 flex flex-col gap-4">
                 <div className="overflow-hidden rounded-md border border-border group">
                   <img
-                    src="/images/real-work/work-24.jpg"
+                    src={settings.about_image_1_url || "/images/real-work/work-24.jpg"}
                     alt="تركيب واجهة تجارية حقيقية في جدة — عصائر بيوتك"
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-60 sm:h-72 object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 </div>
                 <div className="bg-surface border border-border rounded-md p-4 flex items-center justify-center">
                   <img
-                    src="/images/logo.png"
+                    src={settings.site_logo_url || "/images/logo.png"}
                     alt="شعار اللقطة"
+                    loading="lazy"
+                    decoding="async"
                     className="h-10 sm:h-12 w-auto object-contain"
                   />
                 </div>
               </div>
               <div className="col-span-5 overflow-hidden rounded-md border border-border group">
                 <img
-                  src="/images/real-work/work-23.jpg"
+                  src={settings.about_image_2_url || "/images/real-work/work-23.jpg"}
                   alt="تصنيع اللوحات والحروف البارزة في ورشة اللقطة"
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-72 sm:h-80 object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               </div>
@@ -204,9 +183,9 @@ export default async function HomePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
               {[
-                { label: "التصميم والتصنيع", img: "/images/real-work/work-23.jpg" },
-                { label: "التنفيذ والتركيب", img: "/images/real-work/work-07.jpg" },
-                { label: "حلول مخصصة لكل نشاط", img: "/images/real-work/work-21.jpg" },
+                { label: "التصميم والتصنيع", img: settings.about_badge_1_url || "/images/real-work/work-23.jpg" },
+                { label: "التنفيذ والتركيب", img: settings.about_badge_2_url || "/images/real-work/work-07.jpg" },
+                { label: "حلول مخصصة لكل نشاط", img: settings.about_badge_3_url || "/images/real-work/work-21.jpg" },
               ].map((pill) => (
                 <div
                   key={pill.label}
@@ -215,6 +194,8 @@ export default async function HomePage() {
                   <img
                     src={pill.img}
                     alt={pill.label}
+                    loading="lazy"
+                    decoding="async"
                     className="w-10 h-10 rounded-sm object-cover shrink-0 border border-border"
                   />
                   <span className="font-label text-label-md text-primary">{pill.label}</span>
@@ -247,13 +228,15 @@ export default async function HomePage() {
           </ScrollReveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {WHY_US.map((item, idx) => (
+            {whyUs.map((item, idx) => (
               <ScrollReveal key={item.title} direction="up" delay={idx * 70}>
                 <article className="group h-full bg-surface border border-border hover:border-primary rounded-md overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1">
                   <div className="h-40 overflow-hidden bg-surface-secondary">
                     <img
                       src={item.image}
                       alt={item.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover transition-transform duration-500 ease-surface-enter group-hover:scale-105"
                     />
                   </div>
@@ -269,7 +252,7 @@ export default async function HomePage() {
       </section>
 
       {/* Section 07: Working Process */}
-      <WorkingProcessSection />
+      <WorkingProcessSection settings={settings} />
 
       {/* Section 08: Real Portfolio */}
       <PortfolioShowcaseSection items={portfolio} />
@@ -308,6 +291,8 @@ export default async function HomePage() {
                   <img
                     src={ind.image_url || "/images/real-work/work-20.jpg"}
                     alt={ind.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-8 h-8 rounded-full object-cover border border-primary-soft/40 shrink-0"
                   />
                   <span className="font-label text-label-md whitespace-nowrap">{ind.name}</span>
@@ -328,6 +313,8 @@ export default async function HomePage() {
                   <img
                     src={ind.image_url || "/images/real-work/work-20.jpg"}
                     alt={ind.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover transition-transform duration-500 ease-surface-enter group-hover:scale-110"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-primary-dark/95 via-primary/45 to-transparent" />
@@ -533,6 +520,8 @@ export default async function HomePage() {
                     <img
                       src={post.image_url}
                       alt={post.title}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover transition-transform duration-500 ease-surface-enter group-hover:scale-105"
                     />
                   </div>
@@ -565,8 +554,10 @@ export default async function HomePage() {
       <section className="relative bg-primary overflow-hidden">
         <div className="absolute inset-0">
           <img
-            src="/images/real-work/work-25.jpg"
+            src={settings.cta_banner_image_url || "/images/real-work/work-25.jpg"}
             alt="واجهات تجارية مضيئة من تنفيذ اللقطة"
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-primary/85" />

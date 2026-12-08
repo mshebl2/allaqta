@@ -17,6 +17,18 @@ export interface SiteSettings {
   show_testimonials: string;
   footer_description: string;
   footer_copyright: string;
+  site_logo_url?: string;
+  services_cta_image_url?: string;
+  about_image_1_url?: string;
+  about_image_2_url?: string;
+  about_badge_1_url?: string;
+  about_badge_2_url?: string;
+  about_badge_3_url?: string;
+  cta_banner_image_url?: string;
+  service_detail_banner_url?: string;
+  hero_slides_json?: string;
+  why_us_images_json?: string;
+  process_images_json?: string;
 }
 
 export interface ServiceVariation {

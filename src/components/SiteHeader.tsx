@@ -78,9 +78,10 @@ export function SiteHeader({ settings, services }: SiteHeaderProps) {
             aria-label="اللقطة - الصفحة الرئيسية"
           >
             <img
-              src="/images/logo.png"
+              src={settings.site_logo_url || "/images/logo.png"}
               alt="شعار اللقطة للوحات والحروف البارزة"
               className="h-10 lg:h-12 w-auto object-contain"
+              decoding="async"
             />
           </Link>
 

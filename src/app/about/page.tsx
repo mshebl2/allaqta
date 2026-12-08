@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getSiteSettings } from "@/lib/db";
 import { PublicShell } from "@/components/PublicShell";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = {
   title: "من نحن | اللقطة للوحات الإعلانية والواجهات التجارية في جدة",
@@ -70,13 +70,17 @@ export default async function AboutPage() {
 
           <div className="lg:col-span-6 grid grid-cols-2 gap-4">
             <img
-              src="/images/real-work/work-23.jpg"
+              src={settings.about_image_2_url || "/images/real-work/work-23.jpg"}
               alt="ورشة تصنيع اللقطة"
+              loading="lazy"
+              decoding="async"
               className="w-full h-80 object-cover rounded-md border border-border"
             />
             <img
-              src="/images/real-work/work-24.jpg"
+              src={settings.about_image_1_url || "/images/real-work/work-24.jpg"}
               alt="فريق التركيب في جدة"
+              loading="lazy"
+              decoding="async"
               className="w-full h-80 object-cover rounded-md border border-border"
             />
           </div>

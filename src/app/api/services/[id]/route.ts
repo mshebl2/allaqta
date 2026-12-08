@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { deleteService, getServiceById, updateService } from "@/lib/db";
-import { requireAdmin, slugify } from "@/lib/api-helpers";
+import { requireAdmin, revalidateSite, slugify } from "@/lib/api-helpers";
 
 export async function PATCH(
   request: Request,
@@ -43,6 +43,7 @@ export async function PATCH(
       is_active:
         body.is_active !== undefined ? Number(body.is_active) : existing.is_active,
     });
+    revalidateSite();
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "تعذر تحديث الخدمة" }, { status: 500 });

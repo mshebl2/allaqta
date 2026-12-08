@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getBlogPosts } from "@/lib/db";
 import { PublicShell } from "@/components/PublicShell";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = {
   title: "المدونة | اللقطة جدة",

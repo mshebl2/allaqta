@@ -4,7 +4,7 @@ import {
   getPortfolioById,
   updatePortfolioItem,
 } from "@/lib/db";
-import { requireAdmin } from "@/lib/api-helpers";
+import { requireAdmin, revalidateSite } from "@/lib/api-helpers";
 
 const CATEGORY_LABELS: Record<string, string> = {
   channel: "الحروف البارزة",
@@ -59,6 +59,7 @@ export async function PATCH(
       body.sort_order !== undefined ? Number(body.sort_order) : existing.sort_order,
   });
 
+  revalidateSite();
   return NextResponse.json({ ok: true });
 }
 

@@ -3,7 +3,7 @@ import { getPortfolioItems } from "@/lib/db";
 import { PublicShell } from "@/components/PublicShell";
 import { PortfolioCatalog } from "@/components/PortfolioCatalog";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = {
   title: "معرض أعمالنا | اللقطة جدة",

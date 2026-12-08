@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { deleteBlogPost, getBlogPostById, updateBlogPost } from "@/lib/db";
-import { requireAdmin } from "@/lib/api-helpers";
+import { requireAdmin, revalidateSite } from "@/lib/api-helpers";
 
 export async function PATCH(
   request: Request,
@@ -28,6 +28,7 @@ export async function PATCH(
       body.is_published !== undefined ? Number(body.is_published) : existing.is_published,
   });
 
+  revalidateSite();
   return NextResponse.json({ ok: true });
 }
 

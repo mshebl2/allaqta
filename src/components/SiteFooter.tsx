@@ -16,8 +16,10 @@ export function SiteFooter({ settings, services }: SiteFooterProps) {
           <div className="flex flex-col gap-4">
             <div className="bg-surface rounded p-2.5 inline-flex self-start">
               <img
-                src="/images/logo.png"
+                src={settings.site_logo_url || "/images/logo.png"}
                 alt="شعار اللقطة"
+                loading="lazy"
+                decoding="async"
                 className="h-10 w-auto object-contain"
               />
             </div>

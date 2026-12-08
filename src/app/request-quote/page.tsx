@@ -3,7 +3,7 @@ import { getServices, getSiteSettings } from "@/lib/db";
 import { PublicShell } from "@/components/PublicShell";
 import { FullQuoteForm } from "@/components/FullQuoteForm";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = {
   title: "منصة طلب عرض السعر وتتبع الطلبات | اللقطة جدة",

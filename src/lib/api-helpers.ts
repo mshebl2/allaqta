@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getAdminSession } from "./auth";
+import { invalidatePublicCache } from "./db";
 import type { AdminUser } from "./types";
 
 export async function requireAdmin(): Promise<
@@ -15,6 +17,15 @@ export async function requireAdmin(): Promise<
     };
   }
   return { user };
+}
+
+export function revalidateSite(): void {
+  invalidatePublicCache();
+  try {
+    revalidatePath("/", "layout");
+  } catch {
+    // safe no-op outside request context
+  }
 }
 
 export function slugify(input: string): string {

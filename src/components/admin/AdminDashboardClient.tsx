@@ -8,6 +8,7 @@ import type {
   BlogPost,
   ContactMessage,
   FaqItem,
+  IndustryItem,
   PortfolioItem,
   QuoteRequest,
   ServiceItem,
@@ -26,11 +27,13 @@ import {
   ServicesManager,
 } from "./ContentManagers";
 import { SettingsPanel } from "./SettingsPanel";
+import { SiteMediaManager } from "./SiteMediaManager";
 
 type TabId =
   | "overview"
   | "quotes"
   | "messages"
+  | "media"
   | "services"
   | "portfolio"
   | "blog"
@@ -67,6 +70,7 @@ export function AdminDashboardClient({ user }: { user: AdminUser }) {
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [faqs, setFaqs] = useState<FaqItem[]>([]);
   const [testimonials, setTestimonials] = useState<TestimonialItem[]>([]);
+  const [industries, setIndustries] = useState<IndustryItem[]>([]);
   const [settings, setSettings] = useState<SiteSettings | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -80,6 +84,7 @@ export function AdminDashboardClient({ user }: { user: AdminUser }) {
         blogRes,
         faqRes,
         testRes,
+        indRes,
         setRes,
       ] = await Promise.all([
         fetch("/api/stats"),
@@ -90,6 +95,7 @@ export function AdminDashboardClient({ user }: { user: AdminUser }) {
         fetch("/api/blog?all=1"),
         fetch("/api/faqs?all=1"),
         fetch("/api/testimonials?all=1"),
+        fetch("/api/industries?all=1"),
         fetch("/api/settings"),
       ]);
 
@@ -107,6 +113,7 @@ export function AdminDashboardClient({ user }: { user: AdminUser }) {
         blogData,
         faqData,
         testData,
+        indData,
         setData,
       ] = await Promise.all([
         statsRes.json(),
@@ -117,6 +124,7 @@ export function AdminDashboardClient({ user }: { user: AdminUser }) {
         blogRes.json(),
         faqRes.json(),
         testRes.json(),
+        indRes.json(),
         setRes.json(),
       ]);
 
@@ -128,6 +136,7 @@ export function AdminDashboardClient({ user }: { user: AdminUser }) {
       setPosts(blogData.posts || []);
       setFaqs(faqData.faqs || []);
       setTestimonials(testData.testimonials || []);
+      setIndustries(indData.industries || []);
       setSettings(setData.settings || null);
     } finally {
       setLoading(false);
@@ -163,6 +172,7 @@ export function AdminDashboardClient({ user }: { user: AdminUser }) {
       icon: "mail",
       badge: stats?.unreadMessages || 0,
     },
+    { id: "media", label: "صور الموقع", icon: "image" },
     { id: "services", label: "إدارة الخدمات", icon: "storefront" },
     { id: "portfolio", label: "معرض الأعمال", icon: "photo_library" },
     { id: "blog", label: "إدارة المدونة", icon: "article" },
@@ -185,7 +195,7 @@ export function AdminDashboardClient({ user }: { user: AdminUser }) {
           <div className="p-5 border-b border-primary-soft/15 flex items-center justify-between">
             <div className="bg-surface rounded p-2 inline-flex">
               <img
-                src="/images/logo.png"
+                src={settings?.site_logo_url || "/images/logo.png"}
                 alt="شعار اللقطة"
                 className="h-9 w-auto object-contain"
               />
@@ -514,6 +524,14 @@ export function AdminDashboardClient({ user }: { user: AdminUser }) {
               {activeTab === "quotes" && <QuotesPanel quotes={quotes} onRefresh={loadAll} />}
               {activeTab === "messages" && (
                 <MessagesPanel messages={messages} onRefresh={loadAll} />
+              )}
+              {activeTab === "media" && settings && (
+                <SiteMediaManager
+                  settings={settings}
+                  industries={industries}
+                  onRefresh={loadAll}
+                  onJumpTab={(t) => setActiveTab(t)}
+                />
               )}
               {activeTab === "services" && (
                 <ServicesManager services={services} onRefresh={loadAll} />

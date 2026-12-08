@@ -24,9 +24,33 @@ const globalForMongo = globalThis as unknown as {
   __allaqtaMongoClientPromise?: Promise<MongoClient>;
   __allaqtaSeedPromise?: Promise<void>;
   __allaqtaLastFailAt?: number;
+  __allaqtaCache?: Map<string, { value: unknown; expiresAt: number }>;
 };
 
 const DB_COOLDOWN_MS = 30_000;
+const PUBLIC_CACHE_TTL_MS = 60_000;
+
+function getCacheStore(): Map<string, { value: unknown; expiresAt: number }> {
+  if (!globalForMongo.__allaqtaCache) {
+    globalForMongo.__allaqtaCache = new Map();
+  }
+  return globalForMongo.__allaqtaCache;
+}
+
+export function invalidatePublicCache(): void {
+  getCacheStore().clear();
+}
+
+async function withPublicCache<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+  const store = getCacheStore();
+  const entry = store.get(key);
+  if (entry && entry.expiresAt > Date.now()) {
+    return entry.value as T;
+  }
+  const value = await fetcher();
+  store.set(key, { value, expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS });
+  return value;
+}
 
 function getMongoUri(): string {
   const raw = process.env.MONGODB_URI || "";
@@ -387,26 +411,28 @@ function fallbackIndustries(): IndustryItem[] {
 
 // --- Settings ---
 export async function getSiteSettings(): Promise<SiteSettings> {
-  try {
-    const db = await getDb();
-    const rows = await db.collection("site_settings").find().toArray();
-    const map: Record<string, string> = { ...DEFAULT_SETTINGS };
-    for (const row of rows) {
-      if (typeof row.key === "string" && typeof row.value === "string") {
-        map[row.key] = row.value;
+  return withPublicCache("site_settings", async () => {
+    try {
+      const db = await getDb();
+      const rows = await db.collection("site_settings").find().toArray();
+      const map: Record<string, string> = { ...DEFAULT_SETTINGS };
+      for (const row of rows) {
+        if (typeof row.key === "string" && typeof row.value === "string") {
+          map[row.key] = row.value;
+        }
       }
+      return map as unknown as SiteSettings;
+    } catch (err) {
+      console.error("MongoDB getSiteSettings fallback:", err);
+      return { ...DEFAULT_SETTINGS } as unknown as SiteSettings;
     }
-    return map as unknown as SiteSettings;
-  } catch (err) {
-    console.error("MongoDB getSiteSettings fallback:", err);
-    return { ...DEFAULT_SETTINGS } as unknown as SiteSettings;
-  }
+  });
 }
 
 export async function updateSiteSettings(
   updates: Record<string, string>
 ): Promise<SiteSettings> {
-  const db = await getDb();
+  const db = await getDb(true);
   const ops = Object.entries(updates)
     .filter(([, value]) => typeof value === "string")
     .map(([key, value]) => ({
@@ -419,6 +445,7 @@ export async function updateSiteSettings(
   if (ops.length > 0) {
     await db.collection("site_settings").bulkWrite(ops);
   }
+  invalidatePublicCache();
   return getSiteSettings();
 }
 
@@ -447,19 +474,21 @@ function mapServiceDoc(doc: Document): ServiceItem {
 }
 
 export async function getServices(includeInactive = false): Promise<ServiceItem[]> {
-  try {
-    const db = await getDb();
-    const filter = includeInactive ? {} : { is_active: 1 };
-    const rows = await db
-      .collection("services")
-      .find(filter)
-      .sort({ sort_order: 1, id: 1 })
-      .toArray();
-    return rows.map(mapServiceDoc);
-  } catch (err) {
-    console.error("MongoDB getServices fallback:", err);
-    return fallbackServices();
-  }
+  return withPublicCache(`services:${includeInactive ? "all" : "active"}`, async () => {
+    try {
+      const db = await getDb();
+      const filter = includeInactive ? {} : { is_active: 1 };
+      const rows = await db
+        .collection("services")
+        .find(filter)
+        .sort({ sort_order: 1, id: 1 })
+        .toArray();
+      return rows.map(mapServiceDoc);
+    } catch (err) {
+      console.error("MongoDB getServices fallback:", err);
+      return fallbackServices();
+    }
+  });
 }
 
 export async function getServiceBySlug(slug: string): Promise<ServiceItem | null> {
@@ -533,19 +562,21 @@ function mapPortfolioDoc(doc: Document): PortfolioItem {
 }
 
 export async function getPortfolioItems(category?: string): Promise<PortfolioItem[]> {
-  try {
-    const db = await getDb();
-    const filter = category && category !== "all" ? { category } : {};
-    const rows = await db
-      .collection("portfolio_items")
-      .find(filter)
-      .sort({ sort_order: 1, id: -1 })
-      .toArray();
-    return rows.map(mapPortfolioDoc);
-  } catch (err) {
-    console.error("MongoDB getPortfolioItems fallback:", err);
-    return fallbackPortfolio(category);
-  }
+  return withPublicCache(`portfolio:${category || "all"}`, async () => {
+    try {
+      const db = await getDb();
+      const filter = category && category !== "all" ? { category } : {};
+      const rows = await db
+        .collection("portfolio_items")
+        .find(filter)
+        .sort({ sort_order: 1, id: -1 })
+        .toArray();
+      return rows.map(mapPortfolioDoc);
+    } catch (err) {
+      console.error("MongoDB getPortfolioItems fallback:", err);
+      return fallbackPortfolio(category);
+    }
+  });
 }
 
 export async function getPortfolioBySlug(slug: string): Promise<PortfolioItem | null> {
@@ -612,19 +643,21 @@ function mapBlogDoc(doc: Document): BlogPost {
 }
 
 export async function getBlogPosts(publishedOnly = true): Promise<BlogPost[]> {
-  try {
-    const db = await getDb();
-    const filter = publishedOnly ? { is_published: 1 } : {};
-    const rows = await db
-      .collection("blog_posts")
-      .find(filter)
-      .sort({ id: -1 })
-      .toArray();
-    return rows.map(mapBlogDoc);
-  } catch (err) {
-    console.error("MongoDB getBlogPosts fallback:", err);
-    return fallbackBlogPosts();
-  }
+  return withPublicCache(`blog:${publishedOnly ? "pub" : "all"}`, async () => {
+    try {
+      const db = await getDb();
+      const filter = publishedOnly ? { is_published: 1 } : {};
+      const rows = await db
+        .collection("blog_posts")
+        .find(filter)
+        .sort({ id: -1 })
+        .toArray();
+      return rows.map(mapBlogDoc);
+    } catch (err) {
+      console.error("MongoDB getBlogPosts fallback:", err);
+      return fallbackBlogPosts();
+    }
+  });
 }
 
 export async function getBlogPostBySlug(slug: string): Promise<BlogPost | null> {
@@ -819,19 +852,21 @@ export async function deleteContactMessage(id: number): Promise<void> {
 
 // --- FAQs ---
 export async function getFaqs(activeOnly = true): Promise<FaqItem[]> {
-  try {
-    const db = await getDb();
-    const filter = activeOnly ? { is_active: 1 } : {};
-    const rows = await db
-      .collection("faqs")
-      .find(filter)
-      .sort({ sort_order: 1, id: 1 })
-      .toArray();
-    return rows.map((d) => stripMongoId<FaqItem>(d));
-  } catch (err) {
-    console.error("MongoDB getFaqs fallback:", err);
-    return fallbackFaqs();
-  }
+  return withPublicCache(`faqs:${activeOnly ? "active" : "all"}`, async () => {
+    try {
+      const db = await getDb();
+      const filter = activeOnly ? { is_active: 1 } : {};
+      const rows = await db
+        .collection("faqs")
+        .find(filter)
+        .sort({ sort_order: 1, id: 1 })
+        .toArray();
+      return rows.map((d) => stripMongoId<FaqItem>(d));
+    } catch (err) {
+      console.error("MongoDB getFaqs fallback:", err);
+      return fallbackFaqs();
+    }
+  });
 }
 
 export async function getFaqById(id: number): Promise<FaqItem | null> {
@@ -862,19 +897,21 @@ export async function deleteFaq(id: number): Promise<void> {
 
 // --- Testimonials ---
 export async function getTestimonials(publishedOnly = true): Promise<TestimonialItem[]> {
-  try {
-    const db = await getDb();
-    const filter = publishedOnly ? { is_published: 1 } : {};
-    const rows = await db
-      .collection("testimonials")
-      .find(filter)
-      .sort({ id: -1 })
-      .toArray();
-    return rows.map((d) => stripMongoId<TestimonialItem>(d));
-  } catch (err) {
-    console.error("MongoDB getTestimonials fallback:", err);
-    return [];
-  }
+  return withPublicCache(`testimonials:${publishedOnly ? "pub" : "all"}`, async () => {
+    try {
+      const db = await getDb();
+      const filter = publishedOnly ? { is_published: 1 } : {};
+      const rows = await db
+        .collection("testimonials")
+        .find(filter)
+        .sort({ id: -1 })
+        .toArray();
+      return rows.map((d) => stripMongoId<TestimonialItem>(d));
+    } catch (err) {
+      console.error("MongoDB getTestimonials fallback:", err);
+      return [];
+    }
+  });
 }
 
 export async function getTestimonialById(id: number): Promise<TestimonialItem | null> {
@@ -914,19 +951,37 @@ export async function deleteTestimonial(id: number): Promise<void> {
 
 // --- Industries ---
 export async function getIndustries(activeOnly = true): Promise<IndustryItem[]> {
-  try {
-    const db = await getDb();
-    const filter = activeOnly ? { is_active: 1 } : {};
-    const rows = await db
-      .collection("industries")
-      .find(filter)
-      .sort({ sort_order: 1, id: 1 })
-      .toArray();
-    return rows.map((d) => stripMongoId<IndustryItem>(d));
-  } catch (err) {
-    console.error("MongoDB getIndustries fallback:", err);
-    return fallbackIndustries();
-  }
+  return withPublicCache(`industries:${activeOnly ? "active" : "all"}`, async () => {
+    try {
+      const db = await getDb();
+      const filter = activeOnly ? { is_active: 1 } : {};
+      const rows = await db
+        .collection("industries")
+        .find(filter)
+        .sort({ sort_order: 1, id: 1 })
+        .toArray();
+      return rows.map((d) => stripMongoId<IndustryItem>(d));
+    } catch (err) {
+      console.error("MongoDB getIndustries fallback:", err);
+      return fallbackIndustries();
+    }
+  });
+}
+
+export async function getIndustryById(id: number): Promise<IndustryItem | null> {
+  const db = await getDb(true);
+  const row = await db.collection("industries").findOne({ id });
+  return row ? stripMongoId<IndustryItem>(row) : null;
+}
+
+export async function updateIndustry(
+  id: number,
+  updates: Partial<Omit<IndustryItem, "id">>
+): Promise<boolean> {
+  const db = await getDb(true);
+  const res = await db.collection("industries").updateOne({ id }, { $set: updates });
+  invalidatePublicCache();
+  return res.matchedCount > 0;
 }
 
 // --- Dashboard Stats ---

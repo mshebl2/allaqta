@@ -5,7 +5,7 @@ import { PublicShell } from "@/components/PublicShell";
 import { ServiceQuoteForm } from "@/components/ServiceQuoteForm";
 import { WhatsAppIcon } from "@/components/ModernIcons";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export default async function ServiceDetailPage({
   params,
@@ -150,8 +150,10 @@ export default async function ServiceDetailPage({
             </div>
             <div className="lg:col-span-6 grid grid-cols-2 gap-4">
               <img
-                src="/images/real-work/work-23.jpg"
+                src={settings.service_detail_banner_url || "/images/real-work/work-23.jpg"}
                 alt="ورشة تصنيع اللقطة"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-56 object-cover rounded-md border border-border"
               />
               <img

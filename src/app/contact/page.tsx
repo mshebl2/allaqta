@@ -9,7 +9,7 @@ import {
   WhatsAppIcon,
 } from "@/components/ModernIcons";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = {
   title: "اتصل بنا | اللقطة جدة",

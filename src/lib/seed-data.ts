@@ -1,4 +1,7 @@
+import { DEFAULT_MEDIA_SETTINGS } from "./media-defaults";
+
 export const DEFAULT_SETTINGS: Record<string, string> = {
+  ...DEFAULT_MEDIA_SETTINGS,
   company_name: "اللقطة | AL-LAQTA",
   city: "جدة، المملكة العربية السعودية",
   phone: "0541780761",

@@ -3,30 +3,23 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { PortfolioItem, ServiceItem, SiteSettings } from "@/lib/types";
+import { parseHeroSlides, parseProcessSteps } from "@/lib/media-defaults";
 import { ScrollReveal } from "./MotionPrimitives";
 
-const HERO_SLIDES = [
-  { src: "/images/real-work/work-25.jpg", alt: "واجهة BACKSTAGE بحروف بارزة بإضاءة خلفية", label: "حروف بارزة بإضاءة خلفية" },
-  { src: "/images/real-work/work-20.jpg", alt: "واجهات عريكة الطاهي وروز شوكلت وشيرة التين", label: "لوحات مطاعم وحلويات" },
-  { src: "/images/real-work/work-11.jpg", alt: "واجهة الدكان والنادي الرياضي بالكلادنج", label: "واجهات كلادنج تجارية" },
-  { src: "/images/real-work/work-10.jpg", alt: "واجهة مركز تنفس الأمل بحروف مضيئة", label: "واجهات مراكز وشركات" },
-  { src: "/images/real-work/work-09.jpg", alt: "تسوير مشروع منافع الإنشائي", label: "تسوير مشاريع وبنرات" },
-  { src: "/images/real-work/work-23.jpg", alt: "واجهة مطعم وكافيه بحروف مضيئة", label: "لوحات كافيهات ومطاعم" },
-  { src: "/images/real-work/work-15.jpg", alt: "واجهة صيدلية ومركز طبي في جدة", label: "لوحات صيدليات وعيادات" },
-  { src: "/images/real-work/work-07.jpg", alt: "واجهة تجارية متكاملة بالكلادنج والحروف البارزة", label: "تجهيز واجهات متكاملة" },
-];
-
 export function HeroSection({ settings }: { settings: SiteSettings }) {
+  const slides = parseHeroSlides(settings);
   const [activeSlide, setActiveSlide] = useState(0);
   const [paused, setPaused] = useState(false);
 
+  const safeActive = activeSlide % slides.length;
+
   useEffect(() => {
-    if (paused) return;
+    if (paused || slides.length <= 1) return;
     const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+      setActiveSlide((prev) => (prev + 1) % slides.length);
     }, 5500);
     return () => clearInterval(timer);
-  }, [paused]);
+  }, [paused, slides.length]);
 
   return (
     <section
@@ -36,13 +29,16 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
     >
       {/* Crossfading Ken Burns Background */}
       <div className="absolute inset-0">
-        {HERO_SLIDES.map((slide, idx) => (
+        {slides.map((slide, idx) => (
           <img
-            key={slide.src}
+            key={`${slide.src}-${idx}`}
             src={slide.src}
             alt={slide.alt}
+            loading={idx === safeActive ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={idx === 0 ? "high" : "auto"}
             className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${
-              activeSlide === idx ? "opacity-100 animate-ken-burns" : "opacity-0"
+              safeActive === idx ? "opacity-100 animate-ken-burns" : "opacity-0"
             }`}
           />
         ))}
@@ -159,7 +155,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
                 معاينة نماذج الواجهات:
               </span>
               <span className="font-label text-label-sm bg-primary-dark border border-primary-soft/25 text-on-primary px-3 py-1 rounded">
-                {HERO_SLIDES[activeSlide].label}
+                {slides[safeActive]?.label}
               </span>
             </div>
 
@@ -167,7 +163,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
               <button
                 type="button"
                 onClick={() =>
-                  setActiveSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
+                  setActiveSlide((prev) => (prev - 1 + slides.length) % slides.length)
                 }
                 aria-label="النموذج السابق"
                 className="w-8 h-8 rounded bg-primary-dark/90 hover:bg-accent border border-primary-soft/25 text-on-primary flex items-center justify-center transition-colors"
@@ -177,11 +173,11 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
                 </span>
               </button>
               <span className="font-mono text-mono-sm text-primary-soft tabular-nums px-1" dir="ltr">
-                {activeSlide + 1} / {HERO_SLIDES.length}
+                {safeActive + 1} / {slides.length}
               </span>
               <button
                 type="button"
-                onClick={() => setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
+                onClick={() => setActiveSlide((prev) => (prev + 1) % slides.length)}
                 aria-label="النموذج التالي"
                 className="w-8 h-8 rounded bg-primary-dark/90 hover:bg-accent border border-primary-soft/25 text-on-primary flex items-center justify-center transition-colors"
               >
@@ -203,9 +199,9 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
             }}
           >
             <div className="animate-hero-thumbs gap-3">
-              {[...HERO_SLIDES, ...HERO_SLIDES].map((slide, dupIdx) => {
-                const idx = dupIdx % HERO_SLIDES.length;
-                const isActive = activeSlide === idx;
+              {[...slides, ...slides].map((slide, dupIdx) => {
+                const idx = dupIdx % slides.length;
+                const isActive = safeActive === idx;
                 return (
                   <button
                     key={`${slide.src}-${dupIdx}`}
@@ -221,6 +217,8 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
                     <img
                       src={slide.src}
                       alt={slide.alt}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover"
                     />
                     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-primary-dark/90 to-transparent px-2 py-1 text-[10px] font-label text-on-primary truncate text-right" dir="rtl">
@@ -228,7 +226,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
                     </span>
                     {isActive && !paused && (
                       <span
-                        key={`bar-${activeSlide}-${dupIdx}`}
+                        key={`bar-${safeActive}-${dupIdx}`}
                         className="absolute top-0 right-0 h-1 bg-accent animate-slide-progress"
                       />
                     )}
@@ -467,34 +465,8 @@ export function QuickQuoteForm({ services }: { services: ServiceItem[] }) {
   );
 }
 
-const PROCESS_STEPS = [
-  {
-    num: "01",
-    title: "المعاينة وفهم المشروع",
-    desc: "دراسة الموقع والتعرف على احتياجات العميل وتحديد المقاسات والمتطلبات.",
-    image: "/images/process-1.jpg",
-  },
-  {
-    num: "02",
-    title: "التصميم والاعتماد",
-    desc: "إعداد التصميم واختيار الخامات والألوان والإضاءة المناسبة.",
-    image: "/images/process-2.jpg",
-  },
-  {
-    num: "03",
-    title: "التصنيع والتجهيز",
-    desc: "تصنيع اللوحات والحروف البارزة وفقًا للتصميم المعتمد.",
-    image: "/images/real-work/work-23.jpg",
-  },
-  {
-    num: "04",
-    title: "التركيب والتشطيب",
-    desc: "تنفيذ أعمال التركيب والتأكد من جودة التفاصيل والتشطيبات النهائية.",
-    image: "/images/real-work/work-07.jpg",
-  },
-];
-
-export function WorkingProcessSection() {
+export function WorkingProcessSection({ settings }: { settings: SiteSettings }) {
+  const processSteps = parseProcessSteps(settings);
   const [activeStep, setActiveStep] = useState(1);
 
   return (
@@ -519,7 +491,7 @@ export function WorkingProcessSection() {
           />
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 relative z-10 items-start">
-            {PROCESS_STEPS.map((step, idx) => {
+            {processSteps.map((step, idx) => {
               const isSelected = activeStep === idx;
               return (
                 <ScrollReveal key={step.num} direction="up" delay={idx * 90}>
@@ -538,6 +510,8 @@ export function WorkingProcessSection() {
                       <img
                         src={step.image}
                         alt={step.title}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
                     </div>
