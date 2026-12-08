@@ -9,9 +9,9 @@ interface SiteFooterProps {
 
 export function SiteFooter({ settings, services }: SiteFooterProps) {
   return (
-    <footer className="bg-primary-dark text-on-primary pt-16 pb-20 lg:pb-8 border-t border-primary-soft/15">
-      <div className="max-w-[1280px] mx-auto px-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 pb-12 border-b border-primary-soft/15">
+    <footer className="bg-primary-dark text-on-primary pt-12 lg:pt-16 pb-[calc(88px+env(safe-area-inset-bottom))] lg:pb-8 border-t border-primary-soft/15">
+      <div className="max-w-[1280px] mx-auto px-4 lg:px-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 pb-10 lg:pb-12 border-b border-primary-soft/15">
           {/* Column 1 */}
           <div className="flex flex-col gap-4">
             <div className="bg-surface rounded p-2.5 inline-flex self-start">
@@ -155,7 +155,7 @@ export function SiteFooter({ settings, services }: SiteFooterProps) {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-6 pb-20 lg:pb-0 flex flex-col sm:flex-row items-center justify-between gap-4 font-body text-body-sm text-primary-soft">
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-right font-body text-body-sm text-primary-soft">
           <p>{settings.footer_copyright}</p>
           <div className="flex items-center gap-5">
             <Link href="/privacy-policy" className="hover:text-on-primary transition-colors">

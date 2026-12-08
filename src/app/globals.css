@@ -12,13 +12,14 @@
   html {
     scroll-behavior: smooth;
     direction: rtl;
+    overflow-x: clip;
   }
 
   body {
     background-color: #ffffff;
     color: #101828;
     font-family: var(--font-ibm-plex-arabic), "IBM Plex Sans Arabic", sans-serif;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 }
 
@@ -129,6 +130,14 @@ details[open] > div {
   .animate-marquee-rtl {
     animation: none !important;
   }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom scrollbar */

@@ -102,7 +102,7 @@ export function PortfolioCatalog({ items }: { items: PortfolioItem[] }) {
                     alt={item.title}
                     className="w-full h-full object-cover"
                   />
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-surface-enter absolute inset-0 bg-primary/85 p-6 flex flex-col justify-end text-on-primary">
+                  <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-surface-enter absolute inset-0 bg-gradient-to-t from-primary-dark/95 via-primary/45 to-transparent md:bg-primary/85 p-5 sm:p-6 flex flex-col justify-end text-on-primary">
                     <span className="font-label text-label-sm text-accent bg-surface px-2.5 py-1 rounded self-start mb-2">
                       {item.category_label}
                     </span>

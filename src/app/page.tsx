@@ -12,7 +12,6 @@ import { PublicShell } from "@/components/PublicShell";
 import {
   HeroSection,
   PortfolioShowcaseSection,
-  QuickQuoteForm,
   WorkingProcessSection,
 } from "@/components/HomeInteractive";
 import { ScrollReveal } from "@/components/MotionPrimitives";
@@ -48,11 +47,8 @@ export default async function HomePage() {
       {/* Section 02: Hero Section */}
       <HeroSection settings={settings} />
 
-      {/* Section 03: Floating Quick Quotation Form */}
-      <QuickQuoteForm services={services} />
-
       {/* Section 04: Main Services */}
-      <section id="services" className="py-16 lg:py-section-lg bg-surface">
+      <section id="services" className="py-12 lg:py-section-lg bg-surface">
         <div className="max-w-[1280px] mx-auto px-4 lg:px-6">
           <ScrollReveal direction="up">
             <div className="max-w-2xl mb-10 lg:mb-12 flex flex-col gap-3">
@@ -133,9 +129,9 @@ export default async function HomePage() {
       {/* Section 05: About the Company (Real Installation & Workshop Photos) */}
       <section
         id="about"
-        className="py-16 lg:py-section-lg bg-surface-secondary border-y border-border"
+        className="py-12 lg:py-section-lg bg-surface-secondary border-y border-border"
       >
-        <div className="max-w-[1280px] mx-auto px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div className="max-w-[1280px] mx-auto px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           <ScrollReveal direction="right" className="lg:col-span-6">
             <div className="grid grid-cols-12 gap-4 items-center">
               <div className="col-span-7 flex flex-col gap-4">
@@ -216,7 +212,7 @@ export default async function HomePage() {
       </section>
 
       {/* Section 06: Why Choose Us (Visual Photo Cards Instead of Plain Icons) */}
-      <section className="py-16 lg:py-section-lg bg-surface">
+      <section className="py-12 lg:py-section-lg bg-surface">
         <div className="max-w-[1280px] mx-auto px-4 lg:px-6">
           <ScrollReveal direction="up">
             <div className="max-w-2xl mb-10 lg:mb-12 flex flex-col gap-3">
@@ -260,7 +256,7 @@ export default async function HomePage() {
       {/* Section 09: Industries We Serve — Photographic Cards Instead of Icons! */}
       <section
         id="industries"
-        className="py-16 lg:py-section-lg bg-surface-secondary border-y border-border overflow-hidden"
+        className="py-12 lg:py-section-lg bg-surface-secondary border-y border-border overflow-hidden"
       >
         <div className="max-w-[1280px] mx-auto px-4 lg:px-6">
           <ScrollReveal direction="up">
@@ -377,14 +373,14 @@ export default async function HomePage() {
       )}
 
       {/* Section 11: Service Area and REAL Interactive Google Map Embed */}
-      <section id="contact" className="py-16 lg:py-section-lg bg-surface">
-        <div className="max-w-[1280px] mx-auto px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+      <section id="contact" className="py-12 lg:py-section-lg bg-surface">
+        <div className="max-w-[1280px] mx-auto px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <ScrollReveal direction="right" className="lg:col-span-6">
             <div className="bg-surface-secondary border border-border rounded-md p-4 sm:p-5 flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-primary">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-primary min-w-0">
                   <MapPinIcon className="w-5 h-5 text-accent shrink-0" />
-                  <span className="font-title text-title-md">موقع اللقطة: {settings.city}</span>
+                  <span className="font-title text-body-md sm:text-title-md truncate">موقع اللقطة: {settings.city}</span>
                 </div>
                 <a
                   href={settings.maps_url}
@@ -396,7 +392,7 @@ export default async function HomePage() {
                   <ExternalLinkIcon className="w-3.5 h-3.5" />
                 </a>
               </div>
-              <div className="w-full h-80 lg:h-[360px] rounded overflow-hidden border border-border bg-surface">
+              <div className="w-full h-64 sm:h-80 lg:h-[360px] rounded overflow-hidden border border-border bg-surface">
                 <iframe
                   src={settings.maps_embed_url}
                   title="موقع اللقطة للوحات المحلات والحروف البارزة على خرائط جوجل"
@@ -417,19 +413,19 @@ export default async function HomePage() {
             <p className="font-body text-body-md text-on-surface-secondary">
               نقدم خدمات تصميم وتصنيع وتركيب اللوحات الإعلانية والحروف البارزة وواجهات الكلادنج للأفراد والشركات والمؤسسات والمقاولين وأصحاب الأنشطة التجارية في جدة.
             </p>
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 pt-2">
               <a
                 href={`https://wa.me/${settings.whatsapp}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white px-6 py-3 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
+                className="inline-flex items-center justify-center gap-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white px-6 py-3 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
               >
                 <WhatsAppIcon className="w-5 h-5" />
                 <span>تواصل عبر واتساب</span>
               </a>
               <a
                 href={`tel:${settings.phone}`}
-                className="inline-flex items-center gap-2.5 bg-primary hover:bg-primary-dark text-on-primary px-6 py-3 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
+                className="inline-flex items-center justify-center gap-2.5 bg-primary hover:bg-primary-dark text-on-primary px-6 py-3 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
               >
                 <PhoneCallIcon className="w-5 h-5" />
                 <span dir="ltr" className="font-mono tabular-nums">
@@ -444,9 +440,9 @@ export default async function HomePage() {
       {/* Section 12: FAQ */}
       <section
         id="faq"
-        className="py-16 lg:py-section-lg bg-surface-secondary border-y border-border"
+        className="py-12 lg:py-section-lg bg-surface-secondary border-y border-border"
       >
-        <div className="max-w-[1280px] mx-auto px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+        <div className="max-w-[1280px] mx-auto px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <ScrollReveal direction="right" className="lg:col-span-5 flex flex-col gap-4">
             <span className="font-label text-label-md text-accent">الأسئلة الشائعة</span>
             <h2 className="font-headline text-headline-md text-primary">
@@ -493,7 +489,7 @@ export default async function HomePage() {
       </section>
 
       {/* Section 13: Blog */}
-      <section id="blog" className="py-16 lg:py-section-lg bg-surface">
+      <section id="blog" className="py-12 lg:py-section-lg bg-surface">
         <div className="max-w-[1280px] mx-auto px-4 lg:px-6">
           <ScrollReveal direction="up">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
@@ -563,17 +559,17 @@ export default async function HomePage() {
           <div className="absolute inset-0 bg-primary/85" />
         </div>
         <ScrollReveal direction="up">
-          <div className="relative z-10 max-w-[1280px] mx-auto px-4 lg:px-6 py-20 flex flex-col items-center text-center gap-5 text-on-primary">
+          <div className="relative z-10 max-w-[1280px] mx-auto px-4 lg:px-6 py-14 lg:py-20 flex flex-col items-center text-center gap-5 text-on-primary">
             <h2 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-primary max-w-4xl text-balance">
               مشروعك يستحق واجهة تلفت الأنظار
             </h2>
             <p className="font-body text-body-md lg:text-body-lg text-primary-soft max-w-2xl text-pretty">
               سواء كنت تستعد لافتتاح مشروع جديد أو ترغب في تجديد واجهتك الحالية، نقدم لك حلولًا متكاملة تتناسب مع رؤيتك واحتياجاتك.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-4 pt-2">
+            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-4 pt-2 w-full sm:w-auto">
               <Link
                 href="/request-quote"
-                className="inline-flex items-center gap-2 bg-accent hover:bg-accent-hover text-on-accent px-7 py-3.5 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
+                className="inline-flex items-center justify-center gap-2 bg-accent hover:bg-accent-hover text-on-accent px-7 py-3.5 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
               >
                 <span>اطلب عرض سعر الآن</span>
               </Link>
@@ -581,14 +577,14 @@ export default async function HomePage() {
                 href={`https://wa.me/${settings.whatsapp}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white px-7 py-3.5 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
+                className="inline-flex items-center justify-center gap-2.5 bg-[#25D366] hover:bg-[#1ebe5d] text-white px-7 py-3.5 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
               >
                 <WhatsAppIcon className="w-5 h-5" />
                 <span>تواصل واتساب</span>
               </a>
               <a
                 href={`tel:${settings.phone}`}
-                className="inline-flex items-center gap-2.5 bg-surface hover:bg-surface-secondary text-primary px-7 py-3.5 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
+                className="inline-flex items-center justify-center gap-2.5 bg-surface hover:bg-surface-secondary text-primary px-7 py-3.5 rounded-md font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
               >
                 <PhoneCallIcon className="w-5 h-5 text-accent" />
                 <span>

@@ -29,18 +29,18 @@ export function SiteHeader({ settings, services }: SiteHeaderProps) {
     <>
       {/* Top Navy Bar */}
       <div className="bg-primary text-on-primary border-b border-primary-dark">
-        <div className="max-w-[1280px] mx-auto px-4 lg:px-6 h-11 flex items-center justify-between text-label-sm">
-          <div className="flex items-center gap-4 lg:gap-6">
-            <span className="inline-flex items-center gap-1.5">
-              <MapPinIcon className="w-4 h-4 text-accent shrink-0" />
-              <span className="truncate max-w-[180px] sm:max-w-none">{settings.city}</span>
+        <div className="max-w-[1280px] mx-auto px-3 sm:px-4 lg:px-6 h-10 sm:h-11 flex items-center justify-between gap-2 text-xs sm:text-label-sm">
+          <div className="flex items-center gap-2 sm:gap-4 lg:gap-6 min-w-0">
+            <span className="inline-flex items-center gap-1 sm:gap-1.5 min-w-0">
+              <MapPinIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-accent shrink-0" />
+              <span className="truncate max-w-[145px] sm:max-w-none">{settings.city}</span>
             </span>
             <a
               href={`tel:${settings.phone}`}
-              className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-accent px-2.5 py-1 rounded transition-colors"
+              className="inline-flex items-center gap-1 sm:gap-1.5 bg-white/10 hover:bg-accent px-2 sm:px-2.5 py-1 rounded transition-colors shrink-0"
             >
-              <PhoneCallIcon className="w-3.5 h-3.5 text-on-primary" />
-              <span dir="ltr" className="font-mono text-mono-sm tabular-nums font-medium">
+              <PhoneCallIcon className="w-3.5 h-3.5 text-on-primary shrink-0" />
+              <span dir="ltr" className="font-mono text-[12px] sm:text-mono-sm tabular-nums font-medium">
                 {settings.phone}
               </span>
             </a>
@@ -187,7 +187,7 @@ export function SiteHeader({ settings, services }: SiteHeaderProps) {
 
       {/* Full-Screen Mobile Menu Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 bg-primary text-on-primary flex flex-col justify-between p-6 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-primary text-on-primary flex flex-col justify-between p-5 pb-[calc(24px+env(safe-area-inset-bottom))] overflow-y-auto">
           <div>
             <div className="flex items-center justify-between pb-4 border-b border-primary-soft/20">
               <span className="font-headline text-title-lg text-on-primary">القائمة الرئيسية</span>

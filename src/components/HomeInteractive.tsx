@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { PortfolioItem, ServiceItem, SiteSettings } from "@/lib/types";
+import type { PortfolioItem, SiteSettings } from "@/lib/types";
 import { parseHeroSlides, parseProcessSteps } from "@/lib/media-defaults";
 import { ScrollReveal } from "./MotionPrimitives";
 
@@ -45,7 +45,7 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
         <div className="absolute inset-0 bg-primary/80" />
       </div>
 
-      <div className="relative z-10 max-w-[1280px] mx-auto px-4 lg:px-6 pt-12 lg:pt-16 pb-20 lg:pb-28">
+      <div className="relative z-10 max-w-[1280px] mx-auto px-4 lg:px-6 pt-10 lg:pt-16 pb-10 lg:pb-16">
         <div className="grid grid-cols-12 gap-8 items-center">
           {/* Right-Aligned Content */}
           <div className="col-span-12 lg:col-span-8 flex flex-col gap-4 lg:gap-5 text-on-primary">
@@ -241,239 +241,15 @@ export function HeroSection({ settings }: { settings: SiteSettings }) {
   );
 }
 
-export function QuickQuoteForm({ services }: { services: ServiceItem[] }) {
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [serviceType, setServiceType] = useState("");
-  const [location, setLocation] = useState("");
-  const [details, setDetails] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(
-    null
-  );
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setFeedback(null);
-    if (!fullName.trim() || !phone.trim() || !serviceType || !location.trim()) {
-      setFeedback({
-        type: "error",
-        text: "يرجى تعبئة الحقول المطلوبة بشكل صحيح لإرسال طلب عرض السعر.",
-      });
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await fetch("/api/quotes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName,
-          phone,
-          serviceType,
-          location,
-          details,
-          source: "quick_quote",
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: "error", text: data.error || "تعذر إرسال الطلب" });
-      } else {
-        setFeedback({
-          type: "success",
-          text:
-            data.message ||
-            "تم استلام تفاصيل مشروعك بنجاح. سيتواصل معك فريق اللقطة في أقرب وقت.",
-        });
-        setFullName("");
-        setPhone("");
-        setServiceType("");
-        setLocation("");
-        setDetails("");
-      }
-    } catch {
-      setFeedback({ type: "error", text: "حدث خطأ في الاتصال بالخادم، يرجى المحاولة مجددًا." });
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  return (
-    <section
-      id="quick-quote"
-      className="relative z-20 -mt-10 lg:-mt-14 max-w-[1280px] mx-auto px-4 lg:px-6"
-    >
-      <ScrollReveal direction="up">
-        <div className="bg-surface border border-border rounded-md p-5 lg:p-8 shadow-sm">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 mb-6 border-b border-border">
-            <div>
-              <h2 className="font-headline text-headline-sm lg:text-headline-md text-primary">
-                خلّنا نبدأ مشروعك القادم
-              </h2>
-              <p className="font-body text-body-sm lg:text-body-md text-on-surface-secondary mt-1">
-                أرسل تفاصيل مشروعك للحصول على عرض سعر مناسب.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 font-label text-label-md text-primary bg-surface-secondary px-3 py-1.5 rounded border border-border self-start md:self-auto">
-              <span className="material-symbols-outlined text-accent text-title-lg" aria-hidden="true">
-                verified
-              </span>
-              <span>معاينة واستشارة مبدئية في جدة</span>
-            </span>
-          </div>
-
-          <form
-            onSubmit={handleSubmit}
-            className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
-            noValidate
-          >
-            <div className="md:col-span-3">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-primary">الاسم الكامل</span>
-                <div className="relative flex items-center">
-                  <span
-                    className="material-symbols-outlined absolute right-3 text-on-surface-secondary text-title-lg pointer-events-none"
-                    aria-hidden="true"
-                  >
-                    person
-                  </span>
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                    placeholder="أدخل اسمك الكامل"
-                    className="w-full rounded bg-surface-secondary border border-border pr-10 pl-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-secondary focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors"
-                  />
-                </div>
-              </label>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-primary">رقم الجوال</span>
-                <div className="relative flex items-center">
-                  <span
-                    className="material-symbols-outlined absolute right-3 text-on-surface-secondary text-title-lg pointer-events-none"
-                    aria-hidden="true"
-                  >
-                    call
-                  </span>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    required
-                    inputMode="numeric"
-                    placeholder="05XXXXXXXX"
-                    className="w-full rounded bg-surface-secondary border border-border pr-10 pl-3.5 py-2.5 font-mono text-body-md text-on-surface text-right placeholder:text-on-surface-secondary focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors"
-                  />
-                </div>
-              </label>
-            </div>
-
-            <div className="md:col-span-3">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-primary">نوع الخدمة</span>
-                <div className="relative flex items-center">
-                  <span
-                    className="material-symbols-outlined absolute right-3 text-on-surface-secondary text-title-lg pointer-events-none"
-                    aria-hidden="true"
-                  >
-                    category
-                  </span>
-                  <select
-                    value={serviceType}
-                    onChange={(e) => setServiceType(e.target.value)}
-                    required
-                    className="w-full rounded bg-surface-secondary border border-border pr-10 pl-8 py-2.5 text-body-md text-on-surface focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors"
-                  >
-                    <option value="">اختر نوع الخدمة</option>
-                    {services.map((s) => (
-                      <option key={s.id} value={s.title}>
-                        {s.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </label>
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-primary">موقع المشروع</span>
-                <div className="relative flex items-center">
-                  <span
-                    className="material-symbols-outlined absolute right-3 text-on-surface-secondary text-title-lg pointer-events-none"
-                    aria-hidden="true"
-                  >
-                    location_on
-                  </span>
-                  <input
-                    type="text"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    required
-                    placeholder="الحي / جدة"
-                    className="w-full rounded bg-surface-secondary border border-border pr-10 pl-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-secondary focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors"
-                  />
-                </div>
-              </label>
-            </div>
-
-            <div className="md:col-span-2">
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2 bg-accent hover:bg-accent-hover disabled:opacity-60 text-on-accent px-5 py-2.5 rounded font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5"
-              >
-                <span>{loading ? "جاري الإرسال..." : "اطلب عرض سعر"}</span>
-              </button>
-            </div>
-
-            <div className="md:col-span-12">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-primary">تفاصيل المشروع</span>
-                <input
-                  type="text"
-                  value={details}
-                  onChange={(e) => setDetails(e.target.value)}
-                  placeholder="اكتب نبذة مختصرة عن المقاسات أو نوع النشاط التجاري..."
-                  className="w-full rounded bg-surface-secondary border border-border px-3.5 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-secondary focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-colors"
-                />
-              </label>
-            </div>
-
-            {feedback && (
-              <div
-                role="status"
-                className={`md:col-span-12 rounded p-3.5 text-body-sm border animate-fade-in-up ${
-                  feedback.type === "success"
-                    ? "bg-success-soft text-success border-success"
-                    : "bg-error-soft text-error border-error"
-                }`}
-              >
-                {feedback.text}
-              </div>
-            )}
-          </form>
-        </div>
-      </ScrollReveal>
-    </section>
-  );
-}
-
 export function WorkingProcessSection({ settings }: { settings: SiteSettings }) {
   const processSteps = parseProcessSteps(settings);
   const [activeStep, setActiveStep] = useState(1);
 
   return (
-    <section className="py-16 lg:py-section-lg bg-primary text-on-primary">
+    <section className="py-12 lg:py-section-lg bg-primary text-on-primary">
       <div className="max-w-[1280px] mx-auto px-4 lg:px-6">
         <ScrollReveal direction="up">
-          <div className="text-center max-w-2xl mx-auto mb-12 lg:mb-14 flex flex-col gap-3">
+          <div className="text-center max-w-2xl mx-auto mb-8 lg:mb-14 flex flex-col gap-3">
             <span className="font-label text-label-md text-accent bg-surface px-3 py-1 rounded self-center">
               كيف نعمل؟
             </span>
@@ -490,7 +266,7 @@ export function WorkingProcessSection({ settings }: { settings: SiteSettings }) 
             aria-hidden="true"
           />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 relative z-10 items-start">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-8 relative z-10 items-start">
             {processSteps.map((step, idx) => {
               const isSelected = activeStep === idx;
               return (
@@ -498,13 +274,13 @@ export function WorkingProcessSection({ settings }: { settings: SiteSettings }) 
                   <button
                     type="button"
                     onClick={() => setActiveStep(idx)}
-                    className="w-full flex flex-col items-center text-center gap-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md p-2 group"
+                    className="w-full flex flex-col items-center text-center gap-3 sm:gap-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-md p-1.5 sm:p-2 group"
                   >
                     <div
                       className={`rounded-full overflow-hidden border-4 transition-all duration-300 ease-surface-enter ${
                         isSelected
-                          ? "w-36 h-36 lg:w-40 lg:h-40 border-accent scale-105"
-                          : "w-28 h-28 lg:w-32 lg:h-32 border-primary-soft/30 group-hover:border-primary-soft group-hover:scale-105"
+                          ? "w-28 h-28 sm:w-36 sm:h-36 lg:w-40 lg:h-40 border-accent scale-105"
+                          : "w-24 h-24 sm:w-28 sm:h-28 lg:w-32 lg:h-32 border-primary-soft/30 group-hover:border-primary-soft group-hover:scale-105"
                       }`}
                     >
                       <img
@@ -555,11 +331,11 @@ export function PortfolioShowcaseSection({ items }: { items: PortfolioItem[] }) 
     filter === "all" ? items : items.filter((item) => item.category === filter);
 
   return (
-    <section id="portfolio" className="py-16 lg:py-section-lg bg-surface">
+    <section id="portfolio" className="py-12 lg:py-section-lg bg-surface">
       <div className="max-w-[1280px] mx-auto px-4 lg:px-6">
         <ScrollReveal direction="up">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
-            <div className="flex flex-col gap-3">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6 mb-6 md:mb-8">
+            <div className="flex flex-col gap-2 md:gap-3">
               <span className="font-label text-label-md text-accent">معرض أعمالنا</span>
               <h2 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-primary">
                 أفكار تتحول إلى واجهات مميزة
@@ -567,7 +343,7 @@ export function PortfolioShowcaseSection({ items }: { items: PortfolioItem[] }) 
             </div>
             <Link
               href="/portfolio"
-              className="inline-flex items-center justify-center gap-2 bg-accent hover:bg-accent-hover text-on-accent px-6 py-3 rounded font-label text-label-lg transition-all duration-150 hover:-translate-y-0.5 shrink-0"
+              className="inline-flex items-center justify-center gap-2 bg-accent hover:bg-accent-hover text-on-accent px-5 py-2.5 md:px-6 md:py-3 rounded font-label text-label-md md:text-label-lg transition-all duration-150 hover:-translate-y-0.5 shrink-0 self-start md:self-auto"
             >
               <span>شاهد جميع الأعمال</span>
             </Link>
@@ -575,13 +351,13 @@ export function PortfolioShowcaseSection({ items }: { items: PortfolioItem[] }) 
         </ScrollReveal>
 
         {/* Category Filters */}
-        <div className="flex flex-wrap items-center gap-2 mb-8">
+        <div className="flex overflow-x-auto no-scrollbar md:flex-wrap items-center gap-2 mb-6 md:mb-8 pb-1 -mx-4 px-4 md:mx-0 md:px-0">
           {PORTFOLIO_CATEGORIES.map((cat) => (
             <button
               key={cat.id}
               type="button"
               onClick={() => setFilter(cat.id)}
-              className={`px-4 py-2 rounded font-label text-label-md transition-all duration-150 ${
+              className={`shrink-0 px-3.5 sm:px-4 py-2 rounded font-label text-label-sm sm:text-label-md transition-all duration-150 ${
                 filter === cat.id
                   ? "bg-primary text-on-primary"
                   : "bg-surface-secondary hover:bg-border text-primary"
@@ -593,16 +369,16 @@ export function PortfolioShowcaseSection({ items }: { items: PortfolioItem[] }) 
         </div>
 
         {/* Asymmetric Masonry Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-4 sm:gap-5">
           {visibleItems.slice(0, 6).map((item, idx) => {
             const spanClass =
               filter === "all" && idx < 3
                 ? idx === 0
-                  ? "md:col-span-5 h-80"
+                  ? "md:col-span-5 h-64 sm:h-72 md:h-80"
                   : idx === 1
-                  ? "md:col-span-4 h-80"
-                  : "md:col-span-3 h-80"
-                : "md:col-span-4 h-72";
+                  ? "md:col-span-4 h-64 sm:h-72 md:h-80"
+                  : "md:col-span-3 h-64 sm:h-72 md:h-80"
+                : "md:col-span-4 h-64 sm:h-72";
 
             return (
               <ScrollReveal
@@ -622,12 +398,12 @@ export function PortfolioShowcaseSection({ items }: { items: PortfolioItem[] }) 
                     type="button"
                     onClick={() => setLightboxItem(item)}
                     aria-label={`معاينة ${item.title}`}
-                    className="opacity-0 group-hover:opacity-100 transition-all duration-200 absolute top-3 left-3 z-20 w-9 h-9 rounded bg-surface/95 hover:bg-accent hover:text-on-accent text-primary flex items-center justify-center border border-border"
+                    className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all duration-200 absolute top-3 left-3 z-20 w-9 h-9 rounded bg-surface/95 hover:bg-accent hover:text-on-accent text-primary flex items-center justify-center border border-border shadow-sm"
                   >
                     <span className="material-symbols-outlined text-title-lg">zoom_in</span>
                   </button>
 
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute inset-0 bg-primary/80 p-6 flex flex-col justify-end gap-2 text-on-primary">
+                  <div className="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-200 absolute inset-0 bg-gradient-to-t from-primary-dark/95 via-primary/45 to-transparent md:bg-primary/80 p-4 sm:p-6 flex flex-col justify-end gap-1.5 sm:gap-2 text-on-primary">
                     <span className="font-label text-label-sm text-accent bg-surface px-2.5 py-1 rounded self-start">
                       {item.category_label}
                     </span>
@@ -660,7 +436,7 @@ export function PortfolioShowcaseSection({ items }: { items: PortfolioItem[] }) 
           onClick={() => setLightboxItem(null)}
         >
           <div
-            className="bg-surface border border-border rounded-md max-w-4xl w-full overflow-hidden flex flex-col"
+            className="bg-surface border border-border rounded-md max-w-4xl w-full max-h-[90vh] overflow-y-auto flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative bg-primary-dark">
