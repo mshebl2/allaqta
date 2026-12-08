@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --font-alexandria: "Alexandria";
+    --font-ibm-plex-arabic: "IBM Plex Sans Arabic";
+    --font-inter: "Inter";
+  }
+
   html {
     scroll-behavior: smooth;
     direction: rtl;
