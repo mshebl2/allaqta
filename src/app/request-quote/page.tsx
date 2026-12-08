@@ -9,9 +9,11 @@ export const metadata = {
   title: "منصة طلب عرض السعر وتتبع الطلبات | اللقطة جدة",
 };
 
-export default function RequestQuotePage() {
-  const services = getServices(false);
-  const settings = getSiteSettings();
+export default async function RequestQuotePage() {
+  const [services, settings] = await Promise.all([
+    getServices(false),
+    getSiteSettings(),
+  ]);
 
   return (
     <PublicShell>

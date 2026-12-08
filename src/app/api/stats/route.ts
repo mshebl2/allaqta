@@ -6,5 +6,6 @@ export async function GET() {
   const auth = await requireAdmin();
   if (auth.errorResponse) return auth.errorResponse;
 
-  return NextResponse.json(getDashboardStats());
+  const stats = await getDashboardStats();
+  return NextResponse.json(stats);
 }

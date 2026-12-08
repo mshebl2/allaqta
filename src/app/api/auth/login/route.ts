@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { findUserByLogin } from "@/lib/db";
 import { setAdminSessionCookie, verifyPassword } from "@/lib/auth";
 
 export async function POST(request: Request) {
@@ -15,20 +15,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const userRow = db
-      .prepare("SELECT id, username, full_name, email, password_hash, role FROM users WHERE username = ? OR email = ?")
-      .get(username, username) as
-      | {
-          id: number;
-          username: string;
-          full_name: string;
-          email: string;
-          password_hash: string;
-          role: string;
-        }
-      | undefined;
-
+    const userRow = await findUserByLogin(username);
     if (!userRow || !verifyPassword(password, userRow.password_hash)) {
       return NextResponse.json(
         { error: "اسم المستخدم أو كلمة المرور غير صحيحة" },

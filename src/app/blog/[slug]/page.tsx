@@ -11,10 +11,10 @@ export default async function ArticleDetailsPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const post = getBlogPostBySlug(slug);
+  const post = await getBlogPostBySlug(slug);
   if (!post) notFound();
 
-  const otherPosts = getBlogPosts(true)
+  const otherPosts = (await getBlogPosts(true))
     .filter((p) => p.slug !== post.slug)
     .slice(0, 2);
 

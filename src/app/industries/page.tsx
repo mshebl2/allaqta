@@ -8,8 +8,8 @@ export const metadata = {
   title: "القطاعات التي نخدمها | اللقطة جدة",
 };
 
-export default function IndustriesPage() {
-  const industries = getIndustries(true);
+export default async function IndustriesPage() {
+  const industries = await getIndustries(true);
 
   return (
     <PublicShell>

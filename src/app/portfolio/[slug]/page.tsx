@@ -11,10 +11,10 @@ export default async function ProjectDetailsPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const project = getPortfolioBySlug(slug);
+  const project = await getPortfolioBySlug(slug);
   if (!project) notFound();
 
-  const related = getPortfolioItems()
+  const related = (await getPortfolioItems())
     .filter((p) => p.slug !== project.slug)
     .slice(0, 3);
 

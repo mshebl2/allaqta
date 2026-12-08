@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminSession, hashPassword, verifyPassword } from "@/lib/auth";
-import { getDb } from "@/lib/db";
+import { getUserPasswordHashById, updateUserPasswordHash } from "@/lib/db";
 
 export async function GET() {
   const user = await getAdminSession();
@@ -27,12 +27,8 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const db = getDb();
-    const row = db
-      .prepare("SELECT password_hash FROM users WHERE id = ?")
-      .get(user.id) as { password_hash: string } | undefined;
-
-    if (!row || !verifyPassword(currentPassword, row.password_hash)) {
+    const storedHash = await getUserPasswordHashById(user.id);
+    if (!storedHash || !verifyPassword(currentPassword, storedHash)) {
       return NextResponse.json(
         { error: "كلمة المرور الحالية غير صحيحة" },
         { status: 400 }
@@ -40,7 +36,7 @@ export async function PATCH(request: Request) {
     }
 
     const newHash = hashPassword(newPassword);
-    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(newHash, user.id);
+    await updateUserPasswordHash(user.id, newHash);
     return NextResponse.json({ ok: true, message: "تم تحديث كلمة المرور بنجاح" });
   } catch {
     return NextResponse.json({ error: "تعذر تحديث كلمة المرور" }, { status: 500 });

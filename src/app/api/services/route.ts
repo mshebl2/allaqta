@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { getDb, getServices } from "@/lib/db";
+import { createService, getServices } from "@/lib/db";
 import { requireAdmin, slugify } from "@/lib/api-helpers";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const all = searchParams.get("all") === "1";
-  return NextResponse.json({ services: getServices(all) });
+  const services = await getServices(all);
+  return NextResponse.json({ services });
 }
 
 export async function POST(request: Request) {
@@ -19,34 +20,28 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "عنوان الخدمة مطلوب" }, { status: 400 });
     }
     const slug = slugify(String(body.slug || title));
-    const db = getDb();
-    const res = db
-      .prepare(`
-        INSERT INTO services (
-          slug, title, short_desc, mega_subtitle, hero_title, hero_desc,
-          icon, image_url, variations_json, tags_json, benefits_json, faqs_json,
-          sort_order, is_active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
-        slug,
-        title,
-        String(body.short_desc || ""),
-        String(body.mega_subtitle || ""),
-        String(body.hero_title || title),
-        String(body.hero_desc || body.short_desc || ""),
-        String(body.icon || "storefront"),
-        String(body.image_url || "/images/service-commercial-signs.jpg"),
-        JSON.stringify(Array.isArray(body.variations) ? body.variations : []),
-        JSON.stringify(Array.isArray(body.tags) ? body.tags : []),
-        JSON.stringify(Array.isArray(body.benefits) ? body.benefits : []),
-        JSON.stringify(Array.isArray(body.faqs) ? body.faqs : []),
-        Number(body.sort_order || 10),
-        body.is_active === 0 ? 0 : 1
-      );
-    return NextResponse.json({ id: Number(res.lastInsertRowid), slug }, { status: 201 });
+    const id = await createService({
+      slug,
+      title,
+      short_desc: String(body.short_desc || ""),
+      mega_subtitle: String(body.mega_subtitle || ""),
+      hero_title: String(body.hero_title || title),
+      hero_desc: String(body.hero_desc || body.short_desc || ""),
+      icon: String(body.icon || "storefront"),
+      image_url: String(body.image_url || "/images/service-commercial-signs.jpg"),
+      variations: Array.isArray(body.variations) ? body.variations : [],
+      tags: Array.isArray(body.tags) ? body.tags : [],
+      benefits: Array.isArray(body.benefits) ? body.benefits : [],
+      faqs: Array.isArray(body.faqs) ? body.faqs : [],
+      sort_order: Number(body.sort_order || 10),
+      is_active: body.is_active === 0 ? 0 : 1,
+    });
+    return NextResponse.json({ id, slug }, { status: 201 });
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ error: "تعذر إنشاء الخدمة (قد يكون الرابط مكررًا)" }, { status: 400 });
+    return NextResponse.json(
+      { error: "تعذر إنشاء الخدمة (قد يكون الرابط مكررًا)" },
+      { status: 400 }
+    );
   }
 }

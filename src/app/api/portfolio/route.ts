@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb, getPortfolioItems } from "@/lib/db";
+import { createPortfolioItem, getPortfolioItems } from "@/lib/db";
 import { requireAdmin, slugify } from "@/lib/api-helpers";
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -14,7 +14,8 @@ const CATEGORY_LABELS: Record<string, string> = {
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const category = searchParams.get("category") || undefined;
-  return NextResponse.json({ items: getPortfolioItems(category) });
+  const items = await getPortfolioItems(category);
+  return NextResponse.json({ items });
 }
 
 export async function POST(request: Request) {
@@ -31,36 +32,28 @@ export async function POST(request: Request) {
 
     const slug = slugify(String(body.slug || `${title}-${Date.now()}`));
     const imageUrl = String(body.image_url || "/images/portfolio-restaurant.jpg");
-    const gallery = Array.isArray(body.gallery) && body.gallery.length > 0 ? body.gallery : [imageUrl];
+    const gallery =
+      Array.isArray(body.gallery) && body.gallery.length > 0 ? body.gallery : [imageUrl];
 
-    const db = getDb();
-    const res = db
-      .prepare(`
-        INSERT INTO portfolio_items (
-          slug, title, category, category_label, summary, description,
-          materials, lighting, location, image_url, gallery_json, col_span,
-          is_featured, is_demo, sort_order
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
-        slug,
-        title,
-        category,
-        String(body.category_label || CATEGORY_LABELS[category] || category),
-        String(body.summary || ""),
-        String(body.description || ""),
-        String(body.materials || ""),
-        String(body.lighting || ""),
-        String(body.location || "جدة، السعودية"),
-        imageUrl,
-        JSON.stringify(gallery),
-        String(body.col_span || "md:col-span-4"),
-        body.is_featured === 0 ? 0 : 1,
-        body.is_demo === 0 ? 0 : 1,
-        Number(body.sort_order || 10)
-      );
+    const id = await createPortfolioItem({
+      slug,
+      title,
+      category,
+      category_label: String(body.category_label || CATEGORY_LABELS[category] || category),
+      summary: String(body.summary || ""),
+      description: String(body.description || ""),
+      materials: String(body.materials || ""),
+      lighting: String(body.lighting || ""),
+      location: String(body.location || "جدة، السعودية"),
+      image_url: imageUrl,
+      gallery,
+      col_span: String(body.col_span || "md:col-span-4"),
+      is_featured: body.is_featured === 0 ? 0 : 1,
+      is_demo: body.is_demo === 0 ? 0 : 1,
+      sort_order: Number(body.sort_order || 10),
+    });
 
-    return NextResponse.json({ id: Number(res.lastInsertRowid), slug }, { status: 201 });
+    return NextResponse.json({ id, slug }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "تعذر إضافة العمل" }, { status: 400 });
   }

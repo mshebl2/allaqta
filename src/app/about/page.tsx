@@ -8,8 +8,8 @@ export const metadata = {
   title: "من نحن | اللقطة للوحات الإعلانية والواجهات التجارية في جدة",
 };
 
-export default function AboutPage() {
-  const settings = getSiteSettings();
+export default async function AboutPage() {
+  const settings = await getSiteSettings();
 
   return (
     <PublicShell>

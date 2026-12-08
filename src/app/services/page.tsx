@@ -8,8 +8,8 @@ export const metadata = {
   title: "خدماتنا | اللقطة للوحات الإعلانية والواجهات التجارية في جدة",
 };
 
-export default function ServicesOverviewPage() {
-  const services = getServices(false);
+export default async function ServicesOverviewPage() {
+  const services = await getServices(false);
 
   return (
     <PublicShell>

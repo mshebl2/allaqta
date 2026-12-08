@@ -3,7 +3,8 @@ import { getSiteSettings, updateSiteSettings } from "@/lib/db";
 import { requireAdmin } from "@/lib/api-helpers";
 
 export async function GET() {
-  return NextResponse.json({ settings: getSiteSettings() });
+  const settings = await getSiteSettings();
+  return NextResponse.json({ settings });
 }
 
 export async function PATCH(request: Request) {
@@ -12,7 +13,7 @@ export async function PATCH(request: Request) {
 
   try {
     const body = await request.json();
-    const updated = updateSiteSettings(body);
+    const updated = await updateSiteSettings(body);
     return NextResponse.json({ settings: updated });
   } catch {
     return NextResponse.json({ error: "تعذر حفظ الإعدادات" }, { status: 500 });

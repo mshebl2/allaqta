@@ -13,11 +13,14 @@ export default async function ServiceDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const service = getServiceBySlug(slug);
+  const service = await getServiceBySlug(slug);
   if (!service) notFound();
 
-  const settings = getSiteSettings();
-  const relatedServices = getServices(false)
+  const [settings, allServices] = await Promise.all([
+    getSiteSettings(),
+    getServices(false),
+  ]);
+  const relatedServices = allServices
     .filter((s) => s.slug !== service.slug)
     .slice(0, 3);
 

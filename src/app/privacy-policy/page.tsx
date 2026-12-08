@@ -8,8 +8,8 @@ export const metadata = {
   title: "سياسة الخصوصية | اللقطة",
 };
 
-export default function PrivacyPolicyPage() {
-  const settings = getSiteSettings();
+export default async function PrivacyPolicyPage() {
+  const settings = await getSiteSettings();
 
   return (
     <PublicShell>

@@ -9,8 +9,8 @@ export const metadata = {
   title: "معرض أعمالنا | اللقطة جدة",
 };
 
-export default function PortfolioPage() {
-  const items = getPortfolioItems();
+export default async function PortfolioPage() {
+  const items = await getPortfolioItems();
 
   return (
     <PublicShell>

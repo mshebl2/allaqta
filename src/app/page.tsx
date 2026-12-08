@@ -59,14 +59,18 @@ const WHY_US = [
   },
 ];
 
-export default function HomePage() {
-  const settings = getSiteSettings();
-  const services = getServices(false);
-  const portfolio = getPortfolioItems();
-  const industries = getIndustries(true);
-  const faqs = getFaqs(true);
-  const posts = getBlogPosts(true).slice(0, 3);
-  const testimonials = getTestimonials(true);
+export default async function HomePage() {
+  const [settings, services, portfolio, industries, faqs, allPosts, testimonials] =
+    await Promise.all([
+      getSiteSettings(),
+      getServices(false),
+      getPortfolioItems(),
+      getIndustries(true),
+      getFaqs(true),
+      getBlogPosts(true),
+      getTestimonials(true),
+    ]);
+  const posts = allPosts.slice(0, 3);
   const showTestimonials =
     settings.show_testimonials === "1" && testimonials.length > 0;
 

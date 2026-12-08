@@ -4,9 +4,11 @@ import { SiteFooter } from "./SiteFooter";
 import { MobileBottomBar } from "./MobileBottomBar";
 import { FloatingActions, ScrollProgressBar } from "./MotionPrimitives";
 
-export function PublicShell({ children }: { children: React.ReactNode }) {
-  const settings = getSiteSettings();
-  const services = getServices(false);
+export async function PublicShell({ children }: { children: React.ReactNode }) {
+  const [settings, services] = await Promise.all([
+    getSiteSettings(),
+    getServices(false),
+  ]);
 
   return (
     <>

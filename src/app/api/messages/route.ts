@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getContactMessages, getDb } from "@/lib/db";
+import { createContactMessage, getContactMessages } from "@/lib/db";
 import { requireAdmin } from "@/lib/api-helpers";
 
 export async function GET(request: Request) {
@@ -8,7 +8,8 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url);
   const status = searchParams.get("status") || undefined;
-  return NextResponse.json({ messages: getContactMessages(status) });
+  const messages = await getContactMessages(status);
+  return NextResponse.json({ messages });
 }
 
 export async function POST(request: Request) {
@@ -18,7 +19,9 @@ export async function POST(request: Request) {
     const phone = String(body.phone || "").trim();
     const email = String(body.email || "").trim();
     const subject = String(body.subject || "استفسار عام").trim();
-    const preferredContact = String(body.preferredContact || body.preferred_contact || "whatsapp").trim();
+    const preferredContact = String(
+      body.preferredContact || body.preferred_contact || "whatsapp"
+    ).trim();
     const district = String(body.district || "").trim();
     const attachmentUrl = String(body.attachmentUrl || body.attachment_url || "").trim();
     const message = String(body.message || "").trim();
@@ -30,18 +33,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const db = getDb();
-    const res = db
-      .prepare(`
-        INSERT INTO contact_messages (
-          full_name, phone, email, subject, preferred_contact, district, attachment_url, message
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(fullName, phone, email, subject, preferredContact, district, attachmentUrl, message);
+    const id = await createContactMessage({
+      full_name: fullName,
+      phone,
+      email,
+      subject,
+      preferred_contact: preferredContact,
+      district,
+      attachment_url: attachmentUrl,
+      message,
+    });
 
     return NextResponse.json(
       {
-        id: Number(res.lastInsertRowid),
+        id,
         message: "تم استلام رسالتك بنجاح، وسيتواصل معك فريق اللقطة عبر وسيلتك المفضلة قريبًا.",
       },
       { status: 201 }

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { getDb, getFaqs } from "@/lib/db";
+import { createFaq, getFaqs } from "@/lib/db";
 import { requireAdmin } from "@/lib/api-helpers";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const all = searchParams.get("all") === "1";
-  return NextResponse.json({ faqs: getFaqs(!all) });
+  const faqs = await getFaqs(!all);
+  return NextResponse.json({ faqs });
 }
 
 export async function POST(request: Request) {
@@ -19,10 +20,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "السؤال والإجابة مطلوبان" }, { status: 400 });
   }
 
-  const db = getDb();
-  const res = db
-    .prepare("INSERT INTO faqs (question, answer, sort_order, is_active) VALUES (?, ?, ?, ?)")
-    .run(question, answer, Number(body.sort_order || 10), body.is_active === 0 ? 0 : 1);
+  const id = await createFaq({
+    question,
+    answer,
+    sort_order: Number(body.sort_order || 10),
+    is_active: body.is_active === 0 ? 0 : 1,
+  });
 
-  return NextResponse.json({ id: Number(res.lastInsertRowid) }, { status: 201 });
+  return NextResponse.json({ id }, { status: 201 });
 }

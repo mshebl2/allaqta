@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import { getQuoteRequestById } from "@/lib/db";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -13,25 +13,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const db = getDb();
-  const row = db
-    .prepare(
-      "SELECT id, full_name, phone, service_type, location, dimensions, status, created_at, updated_at FROM quote_requests WHERE id = ?"
-    )
-    .get(Number(rawId)) as
-    | {
-        id: number;
-        full_name: string;
-        phone: string;
-        service_type: string;
-        location: string;
-        dimensions: string;
-        status: string;
-        created_at: string;
-        updated_at: string;
-      }
-    | undefined;
-
+  const row = await getQuoteRequestById(Number(rawId));
   if (!row) {
     return NextResponse.json(
       { error: "لم يتم العثور على طلب بهذا الرقم. يرجى التأكد من رقم الطلب." },

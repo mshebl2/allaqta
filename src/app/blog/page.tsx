@@ -8,8 +8,8 @@ export const metadata = {
   title: "المدونة | اللقطة جدة",
 };
 
-export default function BlogPage() {
-  const posts = getBlogPosts(true);
+export default async function BlogPage() {
+  const posts = await getBlogPosts(true);
 
   return (
     <PublicShell>

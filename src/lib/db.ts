@@ -1,7 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
-import path from "node:path";
-import fs from "node:fs";
-import os from "node:os";
+import { MongoClient, type Db, type WithId, type Document } from "mongodb";
 import { hashPassword } from "./auth";
 import {
   DEFAULT_SETTINGS,
@@ -23,659 +20,801 @@ import type {
   TestimonialItem,
 } from "./types";
 
-const globalForDb = globalThis as unknown as {
-  __allaqtaDb?: DatabaseSync;
+const globalForMongo = globalThis as unknown as {
+  __allaqtaMongoClientPromise?: Promise<MongoClient>;
+  __allaqtaSeedPromise?: Promise<void>;
 };
 
-function resolveWritableDataDir(): string {
-  const preferred = process.env.DATABASE_DIR
-    ? path.resolve(process.env.DATABASE_DIR)
-    : path.join(process.cwd(), "data");
-  try {
-    if (!fs.existsSync(preferred)) {
-      fs.mkdirSync(preferred, { recursive: true });
-    }
-    fs.accessSync(preferred, fs.constants.W_OK);
-    return preferred;
-  } catch {
-    const fallback = path.join(os.tmpdir(), "al-laqta-data");
-    if (!fs.existsSync(fallback)) {
-      fs.mkdirSync(fallback, { recursive: true });
-    }
-    return fallback;
+function getMongoUri(): string {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    throw new Error(
+      "MONGODB_URI environment variable is missing. Please configure it in .env.local or your hosting provider."
+    );
+  }
+  return uri;
+}
+
+function getDbName(): string {
+  return process.env.MONGODB_DB || "al_laqta";
+}
+
+function nowIso(): string {
+  return new Date().toISOString().replace("T", " ").slice(0, 19);
+}
+
+async function getRawDb(): Promise<Db> {
+  if (!globalForMongo.__allaqtaMongoClientPromise) {
+    const client = new MongoClient(getMongoUri(), {
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 10000,
+    });
+    globalForMongo.__allaqtaMongoClientPromise = client.connect();
+  }
+  const client = await globalForMongo.__allaqtaMongoClientPromise;
+  return client.db(getDbName());
+}
+
+export async function getNextSequence(name: string): Promise<number> {
+  const db = await getRawDb();
+  const res = await db
+    .collection<{ _id: string; seq: number }>("counters")
+    .findOneAndUpdate(
+      { _id: name },
+      { $inc: { seq: 1 } },
+      { upsert: true, returnDocument: "after" }
+    );
+  return res?.seq ?? 1;
+}
+
+async function setSequenceIfLower(name: string, value: number): Promise<void> {
+  const db = await getRawDb();
+  await db
+    .collection<{ _id: string; seq: number }>("counters")
+    .updateOne({ _id: name }, { $max: { seq: value } }, { upsert: true });
+}
+
+async function ensureSeeded(db: Db): Promise<void> {
+  // Ensure indexes
+  await Promise.all([
+    db.collection("users").createIndex({ username: 1 }, { unique: true }),
+    db.collection("users").createIndex({ id: 1 }, { unique: true }),
+    db.collection("site_settings").createIndex({ key: 1 }, { unique: true }),
+    db.collection("services").createIndex({ slug: 1 }, { unique: true }),
+    db.collection("services").createIndex({ id: 1 }, { unique: true }),
+    db.collection("portfolio_items").createIndex({ slug: 1 }, { unique: true }),
+    db.collection("portfolio_items").createIndex({ id: 1 }, { unique: true }),
+    db.collection("blog_posts").createIndex({ slug: 1 }, { unique: true }),
+    db.collection("blog_posts").createIndex({ id: 1 }, { unique: true }),
+    db.collection("quote_requests").createIndex({ id: 1 }, { unique: true }),
+    db.collection("contact_messages").createIndex({ id: 1 }, { unique: true }),
+    db.collection("faqs").createIndex({ id: 1 }, { unique: true }),
+    db.collection("testimonials").createIndex({ id: 1 }, { unique: true }),
+    db.collection("industries").createIndex({ id: 1 }, { unique: true }),
+  ]);
+
+  const now = nowIso();
+
+  // 1. Seed default admin user
+  const userCount = await db.collection("users").countDocuments();
+  if (userCount === 0) {
+    await db.collection("users").insertOne({
+      id: 1,
+      username: "admin",
+      full_name: "مدير منصة اللقطة",
+      email: "admin@allaqta-jeddah.sa",
+      password_hash: hashPassword("AlLaqta@2026"),
+      role: "admin",
+      created_at: now,
+    });
+    await setSequenceIfLower("users", 1);
+  }
+
+  // 2. Seed site_settings defaults (insert missing keys only)
+  const settingsOps = Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({
+    updateOne: {
+      filter: { key },
+      update: { $setOnInsert: { key, value } },
+      upsert: true,
+    },
+  }));
+  if (settingsOps.length > 0) {
+    await db.collection("site_settings").bulkWrite(settingsOps);
+  }
+
+  // 3. Seed 7 services
+  const servicesCount = await db.collection("services").countDocuments();
+  if (servicesCount === 0) {
+    const docs = SEED_SERVICES.map((s, idx) => ({
+      id: idx + 1,
+      slug: s.slug,
+      title: s.title,
+      short_desc: s.short_desc,
+      mega_subtitle: s.mega_subtitle,
+      hero_title: s.hero_title,
+      hero_desc: s.hero_desc,
+      icon: s.icon,
+      image_url: s.image_url,
+      variations: s.variations,
+      tags: s.tags,
+      benefits: s.benefits,
+      faqs: s.faqs,
+      sort_order: s.sort_order,
+      is_active: 1,
+      created_at: now,
+      updated_at: now,
+    }));
+    await db.collection("services").insertMany(docs);
+    await setSequenceIfLower("services", docs.length);
+  }
+
+  // 4. Seed 12 real-work portfolio items
+  const portfolioCount = await db.collection("portfolio_items").countDocuments();
+  if (portfolioCount === 0) {
+    const docs = SEED_PORTFOLIO.map((p, idx) => ({
+      id: idx + 1,
+      slug: p.slug,
+      title: p.title,
+      category: p.category,
+      category_label: p.category_label,
+      summary: p.summary,
+      description: p.description,
+      materials: p.materials,
+      lighting: p.lighting,
+      location: p.location,
+      image_url: p.image_url,
+      gallery: p.gallery,
+      col_span: p.col_span,
+      is_featured: p.is_featured,
+      is_demo: p.is_demo,
+      sort_order: p.sort_order,
+      created_at: now,
+    }));
+    await db.collection("portfolio_items").insertMany(docs);
+    await setSequenceIfLower("portfolio_items", docs.length);
+  }
+
+  // 5. Seed 3 blog posts
+  const blogCount = await db.collection("blog_posts").countDocuments();
+  if (blogCount === 0) {
+    const docs = SEED_BLOG_POSTS.map((b, idx) => ({
+      id: idx + 1,
+      slug: b.slug,
+      title: b.title,
+      category: b.category,
+      excerpt: b.excerpt,
+      content: b.content,
+      image_url: b.image_url,
+      is_published: b.is_published,
+      created_at: now,
+      updated_at: now,
+    }));
+    await db.collection("blog_posts").insertMany(docs);
+    await setSequenceIfLower("blog_posts", docs.length);
+  }
+
+  // 6. Seed 6 FAQs
+  const faqCount = await db.collection("faqs").countDocuments();
+  if (faqCount === 0) {
+    const docs = SEED_FAQS.map((f, idx) => ({
+      id: idx + 1,
+      question: f.question,
+      answer: f.answer,
+      sort_order: f.sort_order,
+      is_active: 1,
+      created_at: now,
+    }));
+    await db.collection("faqs").insertMany(docs);
+    await setSequenceIfLower("faqs", docs.length);
+  }
+
+  // 7. Seed 17 industries
+  const indCount = await db.collection("industries").countDocuments();
+  if (indCount === 0) {
+    const docs = SEED_INDUSTRIES.map((ind, idx) => ({
+      id: idx + 1,
+      name: ind.name,
+      icon: ind.icon,
+      image_url: ind.image_url,
+      description: ind.description,
+      sort_order: ind.sort_order,
+      is_active: 1,
+    }));
+    await db.collection("industries").insertMany(docs);
+    await setSequenceIfLower("industries", docs.length);
   }
 }
 
-function initDb(): DatabaseSync {
-  const dataDir = resolveWritableDataDir();
-  const dbPath = path.join(dataDir, "al-laqta.db");
-  const db = new DatabaseSync(dbPath);
-
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      username TEXT UNIQUE NOT NULL,
-      full_name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      password_hash TEXT NOT NULL,
-      role TEXT NOT NULL DEFAULT 'admin',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS site_settings (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS services (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT UNIQUE NOT NULL,
-      title TEXT NOT NULL,
-      short_desc TEXT NOT NULL,
-      mega_subtitle TEXT NOT NULL DEFAULT '',
-      hero_title TEXT NOT NULL,
-      hero_desc TEXT NOT NULL,
-      icon TEXT NOT NULL DEFAULT 'storefront',
-      image_url TEXT NOT NULL DEFAULT '',
-      variations_json TEXT NOT NULL DEFAULT '[]',
-      tags_json TEXT NOT NULL DEFAULT '[]',
-      benefits_json TEXT NOT NULL DEFAULT '[]',
-      faqs_json TEXT NOT NULL DEFAULT '[]',
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS portfolio_items (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT UNIQUE NOT NULL,
-      title TEXT NOT NULL,
-      category TEXT NOT NULL,
-      category_label TEXT NOT NULL,
-      summary TEXT NOT NULL DEFAULT '',
-      description TEXT NOT NULL DEFAULT '',
-      materials TEXT NOT NULL DEFAULT '',
-      lighting TEXT NOT NULL DEFAULT '',
-      location TEXT NOT NULL DEFAULT 'جدة، السعودية',
-      image_url TEXT NOT NULL,
-      gallery_json TEXT NOT NULL DEFAULT '[]',
-      col_span TEXT NOT NULL DEFAULT 'md:col-span-4',
-      is_featured INTEGER NOT NULL DEFAULT 1,
-      is_demo INTEGER NOT NULL DEFAULT 1,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS blog_posts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT UNIQUE NOT NULL,
-      title TEXT NOT NULL,
-      category TEXT NOT NULL,
-      excerpt TEXT NOT NULL,
-      content TEXT NOT NULL,
-      image_url TEXT NOT NULL DEFAULT '/images/blog-shop-sign.jpg',
-      is_published INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS quote_requests (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      full_name TEXT NOT NULL,
-      company_name TEXT NOT NULL DEFAULT '',
-      phone TEXT NOT NULL,
-      email TEXT NOT NULL DEFAULT '',
-      service_type TEXT NOT NULL,
-      business_type TEXT NOT NULL DEFAULT '',
-      location TEXT NOT NULL,
-      dimensions TEXT NOT NULL DEFAULT '',
-      budget TEXT NOT NULL DEFAULT '',
-      details TEXT NOT NULL DEFAULT '',
-      site_photos_json TEXT NOT NULL DEFAULT '[]',
-      design_files_json TEXT NOT NULL DEFAULT '[]',
-      source TEXT NOT NULL DEFAULT 'quick_quote',
-      status TEXT NOT NULL DEFAULT 'new',
-      admin_notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS contact_messages (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      full_name TEXT NOT NULL,
-      phone TEXT NOT NULL,
-      email TEXT NOT NULL DEFAULT '',
-      message TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'unread',
-      admin_notes TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS faqs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      question TEXT NOT NULL,
-      answer TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS testimonials (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      client_name TEXT NOT NULL,
-      business_name TEXT NOT NULL DEFAULT '',
-      rating INTEGER NOT NULL DEFAULT 5,
-      content TEXT NOT NULL,
-      source TEXT NOT NULL DEFAULT 'google_maps',
-      is_published INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS industries (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
-      icon TEXT NOT NULL DEFAULT 'store',
-      image_url TEXT NOT NULL DEFAULT '',
-      description TEXT NOT NULL DEFAULT '',
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1
-    );
-  `);
-
-  // Safe migration for existing databases
-  const safeAlters = [
-    "ALTER TABLE industries ADD COLUMN image_url TEXT NOT NULL DEFAULT ''",
-    "ALTER TABLE contact_messages ADD COLUMN subject TEXT NOT NULL DEFAULT 'استفسار عام'",
-    "ALTER TABLE contact_messages ADD COLUMN preferred_contact TEXT NOT NULL DEFAULT 'whatsapp'",
-    "ALTER TABLE contact_messages ADD COLUMN district TEXT NOT NULL DEFAULT ''",
-    "ALTER TABLE contact_messages ADD COLUMN attachment_url TEXT NOT NULL DEFAULT ''",
-  ];
-  for (const sql of safeAlters) {
-    try {
-      db.exec(sql);
-    } catch {
-      // Column already exists
-    }
+export async function getDb(): Promise<Db> {
+  const db = await getRawDb();
+  if (!globalForMongo.__allaqtaSeedPromise) {
+    globalForMongo.__allaqtaSeedPromise = ensureSeeded(db).catch((err) => {
+      globalForMongo.__allaqtaSeedPromise = undefined;
+      throw err;
+    });
   }
-
-  seedInitialData(db);
+  await globalForMongo.__allaqtaSeedPromise;
   return db;
 }
 
-function seedInitialData(db: DatabaseSync) {
-  // Seed default admin account
-  const userCount = (db.prepare("SELECT COUNT(*) as c FROM users").get() as { c: number }).c;
-  if (userCount === 0) {
-    const adminHash = hashPassword("AlLaqta@2026");
-    db.prepare(
-      "INSERT INTO users (username, full_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)"
-    ).run("admin", "مدير النظام — اللقطة", "admin@al-laqta.sa", adminHash, "admin");
-  }
-
-  // Seed default site settings
-  const insertSetting = db.prepare(
-    "INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)"
-  );
-  for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
-    insertSetting.run(key, value);
-  }
-
-  // Seed 7 services
-  const serviceCount = (db.prepare("SELECT COUNT(*) as c FROM services").get() as { c: number }).c;
-  if (serviceCount === 0) {
-    const stmt = db.prepare(`
-      INSERT INTO services (
-        slug, title, short_desc, mega_subtitle, hero_title, hero_desc, icon, image_url,
-        variations_json, tags_json, benefits_json, faqs_json, sort_order, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
-    `);
-    for (const s of SEED_SERVICES) {
-      stmt.run(
-        s.slug,
-        s.title,
-        s.short_desc,
-        s.mega_subtitle,
-        s.hero_title,
-        s.hero_desc,
-        s.icon,
-        s.image_url,
-        JSON.stringify(s.variations),
-        JSON.stringify(s.tags),
-        JSON.stringify(s.benefits),
-        JSON.stringify(s.faqs),
-        s.sort_order
-      );
-    }
-  }
-
-  // Seed 6 portfolio items
-  const portfolioCount = (
-    db.prepare("SELECT COUNT(*) as c FROM portfolio_items").get() as { c: number }
-  ).c;
-  if (portfolioCount === 0) {
-    const stmt = db.prepare(`
-      INSERT INTO portfolio_items (
-        slug, title, category, category_label, summary, description,
-        materials, lighting, location, image_url, gallery_json, col_span,
-        is_featured, is_demo, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const p of SEED_PORTFOLIO) {
-      stmt.run(
-        p.slug,
-        p.title,
-        p.category,
-        p.category_label,
-        p.summary,
-        p.description,
-        p.materials,
-        p.lighting,
-        p.location,
-        p.image_url,
-        JSON.stringify(p.gallery),
-        p.col_span,
-        p.is_featured,
-        p.is_demo,
-        p.sort_order
-      );
-    }
-  }
-
-  // Seed 3 blog posts
-  const blogCount = (db.prepare("SELECT COUNT(*) as c FROM blog_posts").get() as { c: number }).c;
-  if (blogCount === 0) {
-    const stmt = db.prepare(`
-      INSERT INTO blog_posts (slug, title, category, excerpt, content, image_url, is_published)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const b of SEED_BLOG_POSTS) {
-      stmt.run(b.slug, b.title, b.category, b.excerpt, b.content, b.image_url, b.is_published);
-    }
-  }
-
-  // Seed 6 FAQs
-  const faqCount = (db.prepare("SELECT COUNT(*) as c FROM faqs").get() as { c: number }).c;
-  if (faqCount === 0) {
-    const stmt = db.prepare(
-      "INSERT INTO faqs (question, answer, sort_order, is_active) VALUES (?, ?, ?, 1)"
-    );
-    for (const f of SEED_FAQS) {
-      stmt.run(f.question, f.answer, f.sort_order);
-    }
-  }
-
-  // Seed 17 industries
-  const indCount = (db.prepare("SELECT COUNT(*) as c FROM industries").get() as { c: number }).c;
-  if (indCount === 0) {
-    const stmt = db.prepare(
-      "INSERT INTO industries (name, icon, image_url, description, sort_order, is_active) VALUES (?, ?, ?, ?, ?, 1)"
-    );
-    for (const ind of SEED_INDUSTRIES) {
-      stmt.run(ind.name, ind.icon, ind.image_url, ind.description, ind.sort_order);
-    }
-  } else {
-    // Backfill image_url for existing rows if empty
-    const updateInd = db.prepare(
-      "UPDATE industries SET image_url = ? WHERE name = ? AND (image_url IS NULL OR image_url = '')"
-    );
-    for (const ind of SEED_INDUSTRIES) {
-      updateInd.run(ind.image_url, ind.name);
-    }
-  }
-
-  // One-time upgrade to real AL-LAQTA work photos if DB still has old demo seed
-  const upgraded = db
-    .prepare("SELECT value FROM site_settings WHERE key = 'real_work_seeded_v2'")
-    .get() as { value: string } | undefined;
-  if (!upgraded) {
-    // Update services images to real work
-    const upSrv = db.prepare("UPDATE services SET image_url = ? WHERE slug = ?");
-    for (const s of SEED_SERVICES) {
-      upSrv.run(s.image_url, s.slug);
-    }
-    // Update blog images to real work
-    const upBlog = db.prepare("UPDATE blog_posts SET image_url = ? WHERE slug = ?");
-    for (const b of SEED_BLOG_POSTS) {
-      upBlog.run(b.image_url, b.slug);
-    }
-    // Replace initial demo portfolio items with the 12 real work projects
-    const demoOnlyCount = (
-      db.prepare("SELECT COUNT(*) as c FROM portfolio_items WHERE is_demo = 0").get() as {
-        c: number;
-      }
-    ).c;
-    if (demoOnlyCount === 0) {
-      db.exec("DELETE FROM portfolio_items");
-      const stmtP = db.prepare(`
-        INSERT INTO portfolio_items (
-          slug, title, category, category_label, summary, description,
-          materials, lighting, location, image_url, gallery_json, col_span,
-          is_featured, is_demo, sort_order
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-      for (const p of SEED_PORTFOLIO) {
-        stmtP.run(
-          p.slug,
-          p.title,
-          p.category,
-          p.category_label,
-          p.summary,
-          p.description,
-          p.materials,
-          p.lighting,
-          p.location,
-          p.image_url,
-          JSON.stringify(p.gallery),
-          p.col_span,
-          p.is_featured,
-          p.is_demo,
-          p.sort_order
-        );
-      }
-    }
-    // Ensure Google Maps embed URL is stored
-    db.prepare(
-      "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('maps_embed_url', ?)"
-    ).run(DEFAULT_SETTINGS.maps_embed_url);
-    db.prepare(
-      "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('real_work_seeded_v2', '1')"
-    ).run();
-  }
+function stripMongoId<T>(doc: WithId<Document> | Document): T {
+  const { _id: _unused, ...rest } = doc as Record<string, unknown>;
+  void _unused;
+  return rest as T;
 }
 
-export function getDb(): DatabaseSync {
-  if (!globalForDb.__allaqtaDb) {
-    globalForDb.__allaqtaDb = initDb();
-  }
-  return globalForDb.__allaqtaDb;
+// --- Users / Auth ---
+export interface UserRecord {
+  id: number;
+  username: string;
+  full_name: string;
+  email: string;
+  password_hash: string;
+  role: string;
 }
 
-function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
-  if (!raw) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
+export async function findUserByLogin(login: string): Promise<UserRecord | null> {
+  const db = await getDb();
+  const doc = await db.collection("users").findOne({
+    $or: [{ username: login }, { email: login }],
+  });
+  return doc ? stripMongoId<UserRecord>(doc) : null;
+}
+
+export async function getUserPasswordHashById(id: number): Promise<string | null> {
+  const db = await getDb();
+  const doc = await db
+    .collection("users")
+    .findOne({ id }, { projection: { password_hash: 1 } });
+  return doc ? String(doc.password_hash || "") : null;
+}
+
+export async function updateUserPasswordHash(id: number, newHash: string): Promise<void> {
+  const db = await getDb();
+  await db
+    .collection("users")
+    .updateOne({ id }, { $set: { password_hash: newHash } });
 }
 
 // --- Settings ---
-export function getSiteSettings(): SiteSettings {
-  const db = getDb();
-  const rows = db.prepare("SELECT key, value FROM site_settings").all() as Array<{
-    key: string;
-    value: string;
-  }>;
+export async function getSiteSettings(): Promise<SiteSettings> {
+  const db = await getDb();
+  const rows = await db.collection("site_settings").find().toArray();
   const map: Record<string, string> = { ...DEFAULT_SETTINGS };
   for (const row of rows) {
-    map[row.key] = row.value;
+    if (typeof row.key === "string" && typeof row.value === "string") {
+      map[row.key] = row.value;
+    }
   }
   return map as unknown as SiteSettings;
 }
 
-export function updateSiteSettings(updates: Record<string, string>): SiteSettings {
-  const db = getDb();
-  const stmt = db.prepare(
-    "INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-  );
-  for (const [key, value] of Object.entries(updates)) {
-    if (typeof value === "string") {
-      stmt.run(key, value);
-    }
+export async function updateSiteSettings(
+  updates: Record<string, string>
+): Promise<SiteSettings> {
+  const db = await getDb();
+  const ops = Object.entries(updates)
+    .filter(([, value]) => typeof value === "string")
+    .map(([key, value]) => ({
+      updateOne: {
+        filter: { key },
+        update: { $set: { key, value } },
+        upsert: true,
+      },
+    }));
+  if (ops.length > 0) {
+    await db.collection("site_settings").bulkWrite(ops);
   }
   return getSiteSettings();
 }
 
 // --- Services ---
-function mapServiceRow(row: Record<string, unknown>): ServiceItem {
+function mapServiceDoc(doc: Document): ServiceItem {
+  const r = stripMongoId<Record<string, unknown>>(doc);
   return {
-    id: Number(row.id),
-    slug: String(row.slug),
-    title: String(row.title),
-    short_desc: String(row.short_desc),
-    mega_subtitle: String(row.mega_subtitle || ""),
-    hero_title: String(row.hero_title),
-    hero_desc: String(row.hero_desc),
-    icon: String(row.icon || "storefront"),
-    image_url: String(row.image_url || ""),
-    variations: safeJsonParse(row.variations_json as string, []),
-    tags: safeJsonParse(row.tags_json as string, []),
-    benefits: safeJsonParse(row.benefits_json as string, []),
-    faqs: safeJsonParse(row.faqs_json as string, []),
-    sort_order: Number(row.sort_order || 0),
-    is_active: Number(row.is_active ?? 1),
-    created_at: String(row.created_at || ""),
-    updated_at: String(row.updated_at || ""),
+    id: Number(r.id),
+    slug: String(r.slug),
+    title: String(r.title),
+    short_desc: String(r.short_desc || ""),
+    mega_subtitle: String(r.mega_subtitle || ""),
+    hero_title: String(r.hero_title || ""),
+    hero_desc: String(r.hero_desc || ""),
+    icon: String(r.icon || "storefront"),
+    image_url: String(r.image_url || ""),
+    variations: Array.isArray(r.variations) ? r.variations : [],
+    tags: Array.isArray(r.tags) ? r.tags : [],
+    benefits: Array.isArray(r.benefits) ? r.benefits : [],
+    faqs: Array.isArray(r.faqs) ? r.faqs : [],
+    sort_order: Number(r.sort_order || 0),
+    is_active: Number(r.is_active ?? 1),
+    created_at: String(r.created_at || ""),
+    updated_at: String(r.updated_at || ""),
   };
 }
 
-export function getServices(includeInactive = false): ServiceItem[] {
-  const db = getDb();
-  const sql = includeInactive
-    ? "SELECT * FROM services ORDER BY sort_order ASC, id ASC"
-    : "SELECT * FROM services WHERE is_active = 1 ORDER BY sort_order ASC, id ASC";
-  const rows = db.prepare(sql).all() as Array<Record<string, unknown>>;
-  return rows.map(mapServiceRow);
+export async function getServices(includeInactive = false): Promise<ServiceItem[]> {
+  const db = await getDb();
+  const filter = includeInactive ? {} : { is_active: 1 };
+  const rows = await db
+    .collection("services")
+    .find(filter)
+    .sort({ sort_order: 1, id: 1 })
+    .toArray();
+  return rows.map(mapServiceDoc);
 }
 
-export function getServiceBySlug(slug: string): ServiceItem | null {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM services WHERE slug = ?")
-    .get(slug) as Record<string, unknown> | undefined;
-  return row ? mapServiceRow(row) : null;
+export async function getServiceBySlug(slug: string): Promise<ServiceItem | null> {
+  const db = await getDb();
+  const row = await db.collection("services").findOne({ slug });
+  return row ? mapServiceDoc(row) : null;
 }
 
-export function getServiceById(id: number): ServiceItem | null {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM services WHERE id = ?")
-    .get(id) as Record<string, unknown> | undefined;
-  return row ? mapServiceRow(row) : null;
+export async function getServiceById(id: number): Promise<ServiceItem | null> {
+  const db = await getDb();
+  const row = await db.collection("services").findOne({ id });
+  return row ? mapServiceDoc(row) : null;
+}
+
+export async function createService(data: Omit<ServiceItem, "id" | "created_at" | "updated_at">): Promise<number> {
+  const db = await getDb();
+  const id = await getNextSequence("services");
+  const now = nowIso();
+  await db.collection("services").insertOne({
+    id,
+    ...data,
+    created_at: now,
+    updated_at: now,
+  });
+  return id;
+}
+
+export async function updateService(
+  id: number,
+  updates: Partial<Omit<ServiceItem, "id" | "created_at">>
+): Promise<boolean> {
+  const db = await getDb();
+  const res = await db
+    .collection("services")
+    .updateOne({ id }, { $set: { ...updates, updated_at: nowIso() } });
+  return res.matchedCount > 0;
+}
+
+export async function deleteService(id: number): Promise<void> {
+  const db = await getDb();
+  await db.collection("services").deleteOne({ id });
 }
 
 // --- Portfolio ---
-function mapPortfolioRow(row: Record<string, unknown>): PortfolioItem {
+function mapPortfolioDoc(doc: Document): PortfolioItem {
+  const r = stripMongoId<Record<string, unknown>>(doc);
   return {
-    id: Number(row.id),
-    slug: String(row.slug),
-    title: String(row.title),
-    category: String(row.category),
-    category_label: String(row.category_label),
-    summary: String(row.summary || ""),
-    description: String(row.description || ""),
-    materials: String(row.materials || ""),
-    lighting: String(row.lighting || ""),
-    location: String(row.location || "جدة، السعودية"),
-    image_url: String(row.image_url || ""),
-    gallery: safeJsonParse(row.gallery_json as string, []),
-    col_span: String(row.col_span || "md:col-span-4"),
-    is_featured: Number(row.is_featured ?? 1),
-    is_demo: Number(row.is_demo ?? 1),
-    sort_order: Number(row.sort_order || 0),
-    created_at: String(row.created_at || ""),
+    id: Number(r.id),
+    slug: String(r.slug),
+    title: String(r.title),
+    category: String(r.category),
+    category_label: String(r.category_label || ""),
+    summary: String(r.summary || ""),
+    description: String(r.description || ""),
+    materials: String(r.materials || ""),
+    lighting: String(r.lighting || ""),
+    location: String(r.location || "جدة، السعودية"),
+    image_url: String(r.image_url || ""),
+    gallery: Array.isArray(r.gallery) ? r.gallery : [],
+    col_span: String(r.col_span || "md:col-span-4"),
+    is_featured: Number(r.is_featured ?? 1),
+    is_demo: Number(r.is_demo ?? 1),
+    sort_order: Number(r.sort_order || 0),
+    created_at: String(r.created_at || ""),
   };
 }
 
-export function getPortfolioItems(category?: string): PortfolioItem[] {
-  const db = getDb();
-  if (category && category !== "all") {
-    const rows = db
-      .prepare(
-        "SELECT * FROM portfolio_items WHERE category = ? ORDER BY sort_order ASC, id DESC"
-      )
-      .all(category) as Array<Record<string, unknown>>;
-    return rows.map(mapPortfolioRow);
-  }
-  const rows = db
-    .prepare("SELECT * FROM portfolio_items ORDER BY sort_order ASC, id DESC")
-    .all() as Array<Record<string, unknown>>;
-  return rows.map(mapPortfolioRow);
+export async function getPortfolioItems(category?: string): Promise<PortfolioItem[]> {
+  const db = await getDb();
+  const filter = category && category !== "all" ? { category } : {};
+  const rows = await db
+    .collection("portfolio_items")
+    .find(filter)
+    .sort({ sort_order: 1, id: -1 })
+    .toArray();
+  return rows.map(mapPortfolioDoc);
 }
 
-export function getPortfolioBySlug(slug: string): PortfolioItem | null {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM portfolio_items WHERE slug = ?")
-    .get(slug) as Record<string, unknown> | undefined;
-  return row ? mapPortfolioRow(row) : null;
+export async function getPortfolioBySlug(slug: string): Promise<PortfolioItem | null> {
+  const db = await getDb();
+  const row = await db.collection("portfolio_items").findOne({ slug });
+  return row ? mapPortfolioDoc(row) : null;
+}
+
+export async function getPortfolioById(id: number): Promise<PortfolioItem | null> {
+  const db = await getDb();
+  const row = await db.collection("portfolio_items").findOne({ id });
+  return row ? mapPortfolioDoc(row) : null;
+}
+
+export async function createPortfolioItem(
+  data: Omit<PortfolioItem, "id" | "created_at">
+): Promise<number> {
+  const db = await getDb();
+  const id = await getNextSequence("portfolio_items");
+  await db.collection("portfolio_items").insertOne({
+    id,
+    ...data,
+    created_at: nowIso(),
+  });
+  return id;
+}
+
+export async function updatePortfolioItem(
+  id: number,
+  updates: Partial<Omit<PortfolioItem, "id" | "created_at">>
+): Promise<boolean> {
+  const db = await getDb();
+  const res = await db
+    .collection("portfolio_items")
+    .updateOne({ id }, { $set: updates });
+  return res.matchedCount > 0;
+}
+
+export async function deletePortfolioItem(id: number): Promise<void> {
+  const db = await getDb();
+  await db.collection("portfolio_items").deleteOne({ id });
 }
 
 // --- Blog ---
-export function getBlogPosts(publishedOnly = true): BlogPost[] {
-  const db = getDb();
-  const sql = publishedOnly
-    ? "SELECT * FROM blog_posts WHERE is_published = 1 ORDER BY id DESC"
-    : "SELECT * FROM blog_posts ORDER BY id DESC";
-  return db.prepare(sql).all() as unknown as BlogPost[];
-}
-
-export function getBlogPostBySlug(slug: string): BlogPost | null {
-  const db = getDb();
-  const row = db
-    .prepare("SELECT * FROM blog_posts WHERE slug = ?")
-    .get(slug) as unknown as BlogPost | undefined;
-  return row || null;
-}
-
-// --- Quotes ---
-function mapQuoteRow(row: Record<string, unknown>): QuoteRequest {
+function mapBlogDoc(doc: Document): BlogPost {
+  const r = stripMongoId<Record<string, unknown>>(doc);
   return {
-    id: Number(row.id),
-    full_name: String(row.full_name),
-    company_name: String(row.company_name || ""),
-    phone: String(row.phone),
-    email: String(row.email || ""),
-    service_type: String(row.service_type),
-    business_type: String(row.business_type || ""),
-    location: String(row.location),
-    dimensions: String(row.dimensions || ""),
-    budget: String(row.budget || ""),
-    details: String(row.details || ""),
-    site_photos: safeJsonParse(row.site_photos_json as string, []),
-    design_files: safeJsonParse(row.design_files_json as string, []),
-    source: String(row.source || "quick_quote"),
-    status: (row.status as QuoteRequest["status"]) || "new",
-    admin_notes: String(row.admin_notes || ""),
-    created_at: String(row.created_at || ""),
-    updated_at: String(row.updated_at || ""),
+    id: Number(r.id),
+    slug: String(r.slug),
+    title: String(r.title),
+    category: String(r.category || ""),
+    excerpt: String(r.excerpt || ""),
+    content: String(r.content || ""),
+    image_url: String(r.image_url || ""),
+    is_published: Number(r.is_published ?? 1),
+    created_at: String(r.created_at || ""),
+    updated_at: String(r.updated_at || ""),
   };
 }
 
-export function getQuoteRequests(status?: string): QuoteRequest[] {
-  const db = getDb();
-  if (status && status !== "all") {
-    const rows = db
-      .prepare("SELECT * FROM quote_requests WHERE status = ? ORDER BY id DESC")
-      .all(status) as Array<Record<string, unknown>>;
-    return rows.map(mapQuoteRow);
-  }
-  const rows = db
-    .prepare("SELECT * FROM quote_requests ORDER BY id DESC")
-    .all() as Array<Record<string, unknown>>;
-  return rows.map(mapQuoteRow);
+export async function getBlogPosts(publishedOnly = true): Promise<BlogPost[]> {
+  const db = await getDb();
+  const filter = publishedOnly ? { is_published: 1 } : {};
+  const rows = await db
+    .collection("blog_posts")
+    .find(filter)
+    .sort({ id: -1 })
+    .toArray();
+  return rows.map(mapBlogDoc);
+}
+
+export async function getBlogPostBySlug(slug: string): Promise<BlogPost | null> {
+  const db = await getDb();
+  const row = await db.collection("blog_posts").findOne({ slug });
+  return row ? mapBlogDoc(row) : null;
+}
+
+export async function getBlogPostById(id: number): Promise<BlogPost | null> {
+  const db = await getDb();
+  const row = await db.collection("blog_posts").findOne({ id });
+  return row ? mapBlogDoc(row) : null;
+}
+
+export async function createBlogPost(
+  data: Omit<BlogPost, "id" | "created_at" | "updated_at">
+): Promise<number> {
+  const db = await getDb();
+  const id = await getNextSequence("blog_posts");
+  const now = nowIso();
+  await db.collection("blog_posts").insertOne({
+    id,
+    ...data,
+    created_at: now,
+    updated_at: now,
+  });
+  return id;
+}
+
+export async function updateBlogPost(
+  id: number,
+  updates: Partial<Omit<BlogPost, "id" | "created_at">>
+): Promise<boolean> {
+  const db = await getDb();
+  const res = await db
+    .collection("blog_posts")
+    .updateOne({ id }, { $set: { ...updates, updated_at: nowIso() } });
+  return res.matchedCount > 0;
+}
+
+export async function deleteBlogPost(id: number): Promise<void> {
+  const db = await getDb();
+  await db.collection("blog_posts").deleteOne({ id });
+}
+
+// --- Quotes ---
+function mapQuoteDoc(doc: Document): QuoteRequest {
+  const r = stripMongoId<Record<string, unknown>>(doc);
+  return {
+    id: Number(r.id),
+    full_name: String(r.full_name),
+    company_name: String(r.company_name || ""),
+    phone: String(r.phone),
+    email: String(r.email || ""),
+    service_type: String(r.service_type),
+    business_type: String(r.business_type || ""),
+    location: String(r.location),
+    dimensions: String(r.dimensions || ""),
+    budget: String(r.budget || ""),
+    details: String(r.details || ""),
+    site_photos: Array.isArray(r.site_photos) ? r.site_photos : [],
+    design_files: Array.isArray(r.design_files) ? r.design_files : [],
+    source: String(r.source || "quick_quote"),
+    status: (r.status as QuoteRequest["status"]) || "new",
+    admin_notes: String(r.admin_notes || ""),
+    created_at: String(r.created_at || ""),
+    updated_at: String(r.updated_at || ""),
+  };
+}
+
+export async function getQuoteRequests(status?: string): Promise<QuoteRequest[]> {
+  const db = await getDb();
+  const filter = status && status !== "all" ? { status } : {};
+  const rows = await db
+    .collection("quote_requests")
+    .find(filter)
+    .sort({ id: -1 })
+    .toArray();
+  return rows.map(mapQuoteDoc);
+}
+
+export async function getQuoteRequestById(id: number): Promise<QuoteRequest | null> {
+  const db = await getDb();
+  const row = await db.collection("quote_requests").findOne({ id });
+  return row ? mapQuoteDoc(row) : null;
+}
+
+export async function createQuoteRequest(
+  data: Omit<QuoteRequest, "id" | "status" | "admin_notes" | "created_at" | "updated_at">
+): Promise<number> {
+  const db = await getDb();
+  const id = await getNextSequence("quote_requests");
+  const now = nowIso();
+  await db.collection("quote_requests").insertOne({
+    id,
+    ...data,
+    status: "new",
+    admin_notes: "",
+    created_at: now,
+    updated_at: now,
+  });
+  return id;
+}
+
+export async function updateQuoteRequest(
+  id: number,
+  updates: { status?: QuoteRequest["status"]; admin_notes?: string }
+): Promise<boolean> {
+  const db = await getDb();
+  const res = await db
+    .collection("quote_requests")
+    .updateOne({ id }, { $set: { ...updates, updated_at: nowIso() } });
+  return res.matchedCount > 0;
+}
+
+export async function deleteQuoteRequest(id: number): Promise<void> {
+  const db = await getDb();
+  await db.collection("quote_requests").deleteOne({ id });
 }
 
 // --- Contact Messages ---
-export function getContactMessages(status?: string): ContactMessage[] {
-  const db = getDb();
-  if (status && status !== "all") {
-    return db
-      .prepare("SELECT * FROM contact_messages WHERE status = ? ORDER BY id DESC")
-      .all(status) as unknown as ContactMessage[];
-  }
-  return db
-    .prepare("SELECT * FROM contact_messages ORDER BY id DESC")
-    .all() as unknown as ContactMessage[];
+function mapMessageDoc(doc: Document): ContactMessage {
+  const r = stripMongoId<Record<string, unknown>>(doc);
+  return {
+    id: Number(r.id),
+    full_name: String(r.full_name),
+    phone: String(r.phone),
+    email: String(r.email || ""),
+    subject: String(r.subject || "استفسار عام"),
+    preferred_contact: String(r.preferred_contact || "whatsapp"),
+    district: String(r.district || ""),
+    attachment_url: String(r.attachment_url || ""),
+    message: String(r.message),
+    status: (r.status as ContactMessage["status"]) || "unread",
+    admin_notes: String(r.admin_notes || ""),
+    created_at: String(r.created_at || ""),
+  };
+}
+
+export async function getContactMessages(status?: string): Promise<ContactMessage[]> {
+  const db = await getDb();
+  const filter = status && status !== "all" ? { status } : {};
+  const rows = await db
+    .collection("contact_messages")
+    .find(filter)
+    .sort({ id: -1 })
+    .toArray();
+  return rows.map(mapMessageDoc);
+}
+
+export async function getContactMessageById(id: number): Promise<ContactMessage | null> {
+  const db = await getDb();
+  const row = await db.collection("contact_messages").findOne({ id });
+  return row ? mapMessageDoc(row) : null;
+}
+
+export async function createContactMessage(
+  data: Omit<ContactMessage, "id" | "status" | "admin_notes" | "created_at">
+): Promise<number> {
+  const db = await getDb();
+  const id = await getNextSequence("contact_messages");
+  await db.collection("contact_messages").insertOne({
+    id,
+    ...data,
+    status: "unread",
+    admin_notes: "",
+    created_at: nowIso(),
+  });
+  return id;
+}
+
+export async function updateContactMessage(
+  id: number,
+  updates: { status?: ContactMessage["status"]; admin_notes?: string }
+): Promise<boolean> {
+  const db = await getDb();
+  const res = await db
+    .collection("contact_messages")
+    .updateOne({ id }, { $set: updates });
+  return res.matchedCount > 0;
+}
+
+export async function deleteContactMessage(id: number): Promise<void> {
+  const db = await getDb();
+  await db.collection("contact_messages").deleteOne({ id });
 }
 
 // --- FAQs ---
-export function getFaqs(activeOnly = true): FaqItem[] {
-  const db = getDb();
-  const sql = activeOnly
-    ? "SELECT * FROM faqs WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
-    : "SELECT * FROM faqs ORDER BY sort_order ASC, id ASC";
-  return db.prepare(sql).all() as unknown as FaqItem[];
+export async function getFaqs(activeOnly = true): Promise<FaqItem[]> {
+  const db = await getDb();
+  const filter = activeOnly ? { is_active: 1 } : {};
+  const rows = await db
+    .collection("faqs")
+    .find(filter)
+    .sort({ sort_order: 1, id: 1 })
+    .toArray();
+  return rows.map((d) => stripMongoId<FaqItem>(d));
+}
+
+export async function getFaqById(id: number): Promise<FaqItem | null> {
+  const db = await getDb();
+  const row = await db.collection("faqs").findOne({ id });
+  return row ? stripMongoId<FaqItem>(row) : null;
+}
+
+export async function createFaq(
+  data: Omit<FaqItem, "id" | "created_at">
+): Promise<number> {
+  const db = await getDb();
+  const id = await getNextSequence("faqs");
+  await db.collection("faqs").insertOne({ id, ...data, created_at: nowIso() });
+  return id;
+}
+
+export async function updateFaq(id: number, updates: Partial<Omit<FaqItem, "id">>): Promise<boolean> {
+  const db = await getDb();
+  const res = await db.collection("faqs").updateOne({ id }, { $set: updates });
+  return res.matchedCount > 0;
+}
+
+export async function deleteFaq(id: number): Promise<void> {
+  const db = await getDb();
+  await db.collection("faqs").deleteOne({ id });
 }
 
 // --- Testimonials ---
-export function getTestimonials(publishedOnly = true): TestimonialItem[] {
-  const db = getDb();
-  const sql = publishedOnly
-    ? "SELECT * FROM testimonials WHERE is_published = 1 ORDER BY id DESC"
-    : "SELECT * FROM testimonials ORDER BY id DESC";
-  return db.prepare(sql).all() as unknown as TestimonialItem[];
+export async function getTestimonials(publishedOnly = true): Promise<TestimonialItem[]> {
+  const db = await getDb();
+  const filter = publishedOnly ? { is_published: 1 } : {};
+  const rows = await db
+    .collection("testimonials")
+    .find(filter)
+    .sort({ id: -1 })
+    .toArray();
+  return rows.map((d) => stripMongoId<TestimonialItem>(d));
+}
+
+export async function getTestimonialById(id: number): Promise<TestimonialItem | null> {
+  const db = await getDb();
+  const row = await db.collection("testimonials").findOne({ id });
+  return row ? stripMongoId<TestimonialItem>(row) : null;
+}
+
+export async function createTestimonial(
+  data: Omit<TestimonialItem, "id" | "created_at">
+): Promise<number> {
+  const db = await getDb();
+  const id = await getNextSequence("testimonials");
+  await db.collection("testimonials").insertOne({
+    id,
+    ...data,
+    created_at: nowIso(),
+  });
+  return id;
+}
+
+export async function updateTestimonial(
+  id: number,
+  updates: Partial<Omit<TestimonialItem, "id" | "created_at">>
+): Promise<boolean> {
+  const db = await getDb();
+  const res = await db
+    .collection("testimonials")
+    .updateOne({ id }, { $set: updates });
+  return res.matchedCount > 0;
+}
+
+export async function deleteTestimonial(id: number): Promise<void> {
+  const db = await getDb();
+  await db.collection("testimonials").deleteOne({ id });
 }
 
 // --- Industries ---
-export function getIndustries(activeOnly = true): IndustryItem[] {
-  const db = getDb();
-  const sql = activeOnly
-    ? "SELECT * FROM industries WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
-    : "SELECT * FROM industries ORDER BY sort_order ASC, id ASC";
-  return db.prepare(sql).all() as unknown as IndustryItem[];
+export async function getIndustries(activeOnly = true): Promise<IndustryItem[]> {
+  const db = await getDb();
+  const filter = activeOnly ? { is_active: 1 } : {};
+  const rows = await db
+    .collection("industries")
+    .find(filter)
+    .sort({ sort_order: 1, id: 1 })
+    .toArray();
+  return rows.map((d) => stripMongoId<IndustryItem>(d));
 }
 
 // --- Dashboard Stats ---
-export function getDashboardStats() {
-  const db = getDb();
-  const totalQuotes = (
-    db.prepare("SELECT COUNT(*) as c FROM quote_requests").get() as { c: number }
-  ).c;
-  const newQuotes = (
-    db.prepare("SELECT COUNT(*) as c FROM quote_requests WHERE status = 'new'").get() as {
-      c: number;
-    }
-  ).c;
-  const inProgressQuotes = (
+export async function getDashboardStats() {
+  const db = await getDb();
+  const [
+    totalQuotes,
+    newQuotes,
+    inProgressQuotes,
+    completedQuotes,
+    unreadMessages,
+    totalMessages,
+    totalServices,
+    totalPortfolio,
+    totalPosts,
+    totalFaqs,
+    recentQuotes,
+    recentMessages,
+    byServiceAgg,
+  ] = await Promise.all([
+    db.collection("quote_requests").countDocuments(),
+    db.collection("quote_requests").countDocuments({ status: "new" }),
     db
-      .prepare(
-        "SELECT COUNT(*) as c FROM quote_requests WHERE status IN ('contacted', 'quoted', 'in_progress')"
-      )
-      .get() as { c: number }
-  ).c;
-  const completedQuotes = (
+      .collection("quote_requests")
+      .countDocuments({ status: { $in: ["contacted", "quoted", "in_progress"] } }),
+    db.collection("quote_requests").countDocuments({ status: "completed" }),
+    db.collection("contact_messages").countDocuments({ status: "unread" }),
+    db.collection("contact_messages").countDocuments(),
+    db.collection("services").countDocuments({ is_active: 1 }),
+    db.collection("portfolio_items").countDocuments(),
+    db.collection("blog_posts").countDocuments({ is_published: 1 }),
+    db.collection("faqs").countDocuments({ is_active: 1 }),
+    getQuoteRequests().then((all) => all.slice(0, 6)),
+    getContactMessages().then((all) => all.slice(0, 5)),
     db
-      .prepare("SELECT COUNT(*) as c FROM quote_requests WHERE status = 'completed'")
-      .get() as { c: number }
-  ).c;
-  const unreadMessages = (
-    db
-      .prepare("SELECT COUNT(*) as c FROM contact_messages WHERE status = 'unread'")
-      .get() as { c: number }
-  ).c;
-  const totalMessages = (
-    db.prepare("SELECT COUNT(*) as c FROM contact_messages").get() as { c: number }
-  ).c;
-  const totalServices = (
-    db.prepare("SELECT COUNT(*) as c FROM services WHERE is_active = 1").get() as {
-      c: number;
-    }
-  ).c;
-  const totalPortfolio = (
-    db.prepare("SELECT COUNT(*) as c FROM portfolio_items").get() as { c: number }
-  ).c;
-  const totalPosts = (
-    db.prepare("SELECT COUNT(*) as c FROM blog_posts WHERE is_published = 1").get() as {
-      c: number;
-    }
-  ).c;
-  const totalFaqs = (
-    db.prepare("SELECT COUNT(*) as c FROM faqs WHERE is_active = 1").get() as { c: number }
-  ).c;
+      .collection("quote_requests")
+      .aggregate<{ _id: string; count: number }>([
+        { $group: { _id: "$service_type", count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+      ])
+      .toArray(),
+  ]);
 
-  const recentQuotes = getQuoteRequests().slice(0, 6);
-  const recentMessages = getContactMessages().slice(0, 5);
-
-  const byService = db
-    .prepare(
-      "SELECT service_type, COUNT(*) as count FROM quote_requests GROUP BY service_type ORDER BY count DESC"
-    )
-    .all() as Array<{ service_type: string; count: number }>;
+  const byService = byServiceAgg.map((item) => ({
+    service_type: String(item._id || ""),
+    count: Number(item.count || 0),
+  }));
 
   return {
     totalQuotes,

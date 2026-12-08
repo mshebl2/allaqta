@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { getDb } from "@/lib/db";
+import {
+  deleteTestimonial,
+  getTestimonialById,
+  updateTestimonial,
+} from "@/lib/db";
 import { requireAdmin } from "@/lib/api-helpers";
 
 export async function PATCH(
@@ -11,24 +15,23 @@ export async function PATCH(
 
   const { id } = await context.params;
   const numId = Number(id);
-  const db = getDb();
-  const existing = db.prepare("SELECT * FROM testimonials WHERE id = ?").get(numId) as
-    | Record<string, unknown>
-    | undefined;
+  const existing = await getTestimonialById(numId);
   if (!existing) return NextResponse.json({ error: "غير موجود" }, { status: 404 });
 
   const body = await request.json();
-  db.prepare(
-    "UPDATE testimonials SET client_name = ?, business_name = ?, rating = ?, content = ?, source = ?, is_published = ? WHERE id = ?"
-  ).run(
-    body.client_name !== undefined ? String(body.client_name) : String(existing.client_name),
-    body.business_name !== undefined ? String(body.business_name) : String(existing.business_name),
-    body.rating !== undefined ? Number(body.rating) : Number(existing.rating),
-    body.content !== undefined ? String(body.content) : String(existing.content),
-    body.source !== undefined ? String(body.source) : String(existing.source),
-    body.is_published !== undefined ? Number(body.is_published) : Number(existing.is_published),
-    numId
-  );
+  await updateTestimonial(numId, {
+    client_name:
+      body.client_name !== undefined ? String(body.client_name) : existing.client_name,
+    business_name:
+      body.business_name !== undefined
+        ? String(body.business_name)
+        : existing.business_name,
+    rating: body.rating !== undefined ? Number(body.rating) : existing.rating,
+    content: body.content !== undefined ? String(body.content) : existing.content,
+    source: body.source !== undefined ? String(body.source) : existing.source,
+    is_published:
+      body.is_published !== undefined ? Number(body.is_published) : existing.is_published,
+  });
 
   return NextResponse.json({ ok: true });
 }
@@ -41,7 +44,6 @@ export async function DELETE(
   if (auth.errorResponse) return auth.errorResponse;
 
   const { id } = await context.params;
-  const db = getDb();
-  db.prepare("DELETE FROM testimonials WHERE id = ?").run(Number(id));
+  await deleteTestimonial(Number(id));
   return NextResponse.json({ ok: true });
 }

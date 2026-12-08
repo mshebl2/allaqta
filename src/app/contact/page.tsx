@@ -15,8 +15,8 @@ export const metadata = {
   title: "اتصل بنا | اللقطة جدة",
 };
 
-export default function ContactPage() {
-  const settings = getSiteSettings();
+export default async function ContactPage() {
+  const settings = await getSiteSettings();
 
   return (
     <PublicShell>
